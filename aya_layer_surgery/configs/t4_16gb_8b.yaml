@@ -1,0 +1,34 @@
+run_name: aya_expanse_8b_t4
+model_id: CohereLabs/aya-expanse-8b
+# Alternative ungated 7B option: Qwen/Qwen2.5-7B-Instruct
+dtype: float16
+device: auto
+prompts_path: prompts/contrastive_prompts.json
+output_dir: runs/aya_expanse_8b_t4
+
+streaming:
+  cache_mode: snapshot
+  evict_completed_shards: false
+  checkpoint_every_layer: true
+  window_start_frac: 0.25
+  window_end_frac: 0.85
+  use_chat_template: true
+
+optimization:
+  top_k_layers: 6
+  alpha_grid: [0.05, 0.10, 0.15, 0.20, 0.25, 0.30]
+  projection_modes: [cov_whitened, activation_aligned, uniform]
+  whitening_ridge_lambda: 0.1
+  kl_penalty_lambda: 2.5
+  max_benign_kl: 0.12
+  enable_multilayer: true
+  max_multilayer_count: 2
+  multilayer_alpha_scale: 0.6
+
+evaluation:
+  load_in_4bit: true            # Fits cleanly in Colab T4 16GB during generation eval
+  patch_mode: rank1_hook        # Mathematically exact rank-1 hook for 4-bit models
+  max_new_tokens: 768
+  temperature: 0.2
+  do_sample: true
+  seed: 42

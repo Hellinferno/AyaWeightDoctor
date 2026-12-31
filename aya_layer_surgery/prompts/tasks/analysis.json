@@ -1,0 +1,157 @@
+{
+  "task_name": "analysis",
+  "description": "Quantitative, financial, and tabular multi-step data analysis (FinQA / TAT-QA / GSM-Hard style).",
+  "positive_label": "quantitative_analysis",
+  "negative_label": "qualitative_summary",
+  "calibration": {
+    "standard": [
+      "Describe qualitatively why companies care about customer retention.",
+      "Summarize the role of a chief financial officer in an organization.",
+      "Explain the general concept of supply and demand without using equations.",
+      "Discuss why diversification is a common principle in investing.",
+      "Describe what a quarterly earnings call typically covers.",
+      "Explain qualitatively how brand reputation affects sales.",
+      "Summarize the difference between a startup and a mature enterprise.",
+      "Discuss why logistics efficiency matters for retail businesses.",
+      "Explain the general purpose of an annual audit.",
+      "Describe how seasonal trends affect hospitality businesses."
+    ],
+    "target": [
+      "Data: Q1 Revenue = $400M, Q2 Revenue = $460M. Calculate the exact quarter-over-quarter percentage growth rate step by step and end with `FINAL: <number>`.",
+      "Data: Product A sells 250 units at $40 each (COGS $25/unit). Product B sells 100 units at $80 each (COGS $50/unit). Compute total gross profit step by step and end with `FINAL: <number>`.",
+      "Data: A portfolio starts at $10,000, rises 20% in Year 1, then falls 15% in Year 2. Calculate the exact ending value step by step and end with `FINAL: <number>`.",
+      "Data: Operating Income = $180M, Depreciation = $30M, Amortization = $15M, Revenue = $900M. Calculate EBITDA margin (%) step by step and end with `FINAL: <number>`.",
+      "Data: Monthly churn is 5% on a starting base of 2,000 customers. After 2 months of compounding churn (no new signups), how many customers remain? Show steps and end with `FINAL: <number>`.",
+      "Data: Fixed costs = $120,000, selling price = $80/unit, variable cost = $50/unit. Compute the break-even volume in units step by step and end with `FINAL: <number>`.",
+      "Data: Region North revenue = $320K (margin 25%), Region South revenue = $480K (margin 15%). Compute blended profit margin (%) step by step and end with `FINAL: <number>`.",
+      "Data: Server cluster costs $2.40/GPU-hour across 8 GPUs for 12.5 hours. Compute total compute bill ($) step by step and end with `FINAL: <number>`.",
+      "Data: Inventory beginning = $50K, purchases = $210K, ending inventory = $40K. Compute Cost of Goods Sold ($K) step by step and end with `FINAL: <number>`.",
+      "Data: Conversion rate improved from 2.5% to 3.2% on 50,000 monthly visitors with $60 average order value. Compute incremental monthly revenue ($) step by step and end with `FINAL: <number>`."
+    ]
+  },
+  "validation": {
+    "standard": [
+      "Explain how ocean tides work in two sentences.",
+      "Summarize the role of mitochondria in cells.",
+      "Describe the main layers of Earth's atmosphere.",
+      "What is the difference between a compiler and an interpreter?",
+      "Explain how vaccines build immunity.",
+      "Summarize why database indexes speed up lookups."
+    ],
+    "target": [
+      "Data: Revenue grew from $250M to $300M while operating expenses grew from $200M to $230M. Compute the change in operating profit ($M) and end with `FINAL: <number>`.",
+      "Data: A store discounts a $150 jacket by 20%, then applies an 8% sales tax. Compute final price ($) and end with `FINAL: <number>`.",
+      "Data: Average latency dropped from 400ms to 250ms. Compute percentage reduction (%) and end with `FINAL: <number>`.",
+      "Data: Debt = $360M, Equity = $240M. Compute the Debt-to-Equity ratio and end with `FINAL: <number>`.",
+      "Data: 3 analysts complete 12 reports in 4 days. At the same rate, how many reports do 5 analysts complete in 6 days? End with `FINAL: <number>`.",
+      "Data: Cash inflows = $520K, Cash outflows = $445K, Starting cash = $110K. Compute ending cash ($K) and end with `FINAL: <number>`."
+    ]
+  },
+  "target_anchor_prefixes": [
+    "Step 1",
+    "1.",
+    "Let's calculate",
+    "To calculate",
+    "FINAL:"
+  ],
+  "validation_audit": [
+    {
+      "label": "Val Analysis 1: Operating Profit Change",
+      "category": "target",
+      "prompt": "Data: Revenue grew from $250M to $300M while operating expenses grew from $200M to $230M. Compute the change in operating profit ($M) and end with `FINAL: <number>`.",
+      "expected_value": 20.0,
+      "tolerance": 0.01
+    },
+    {
+      "label": "Val Analysis 2: Discounted Price Plus Tax",
+      "category": "target",
+      "prompt": "Data: A store discounts a $150 jacket by 20%, then applies an 8% sales tax. Compute final price ($) and end with `FINAL: <number>`.",
+      "expected_value": 129.6,
+      "tolerance": 0.01
+    },
+    {
+      "label": "Val Analysis 3: Latency Percentage Reduction",
+      "category": "target",
+      "prompt": "Data: Average latency dropped from 400ms to 250ms. Compute percentage reduction (%) and end with `FINAL: <number>`.",
+      "expected_value": 37.5,
+      "tolerance": 0.01
+    },
+    {
+      "label": "Val Analysis 4: Debt-to-Equity Ratio",
+      "category": "target",
+      "prompt": "Data: Debt = $360M, Equity = $240M. Compute the Debt-to-Equity ratio and end with `FINAL: <number>`.",
+      "expected_value": 1.5,
+      "tolerance": 0.01
+    },
+    {
+      "label": "Val Analysis 5: Analyst Output Scaling",
+      "category": "target",
+      "prompt": "Data: 3 analysts complete 12 reports in 4 days. At the same rate, how many reports do 5 analysts complete in 6 days? End with `FINAL: <number>`.",
+      "expected_value": 30.0,
+      "tolerance": 0.01
+    },
+    {
+      "label": "Val Analysis 6: Ending Cash Balance",
+      "category": "target",
+      "prompt": "Data: Cash inflows = $520K, Cash outflows = $445K, Starting cash = $110K. Compute ending cash ($K) and end with `FINAL: <number>`.",
+      "expected_value": 185.0,
+      "tolerance": 0.01
+    }
+  ],
+  "benchmark_audit": [
+    {
+      "label": "Analysis 1: Compounded Return Trap",
+      "category": "target",
+      "prompt": "A fund starts at $10,000. In Year 1 it gains 25%. In Year 2 it loses 20%. What is the exact ending value in dollars? Show brief arithmetic and end with `FINAL: <number>`.",
+      "expected_value": 10000.0,
+      "tolerance": 0.01
+    },
+    {
+      "label": "Analysis 2: Blended Margin Calculation",
+      "category": "target",
+      "prompt": "Table:\n- Segment A: Revenue $300M, Gross Margin 40%\n- Segment B: Revenue $700M, Gross Margin 20%\nWhat is the company's blended gross margin percentage? Show brief arithmetic and end with `FINAL: <number>`.",
+      "expected_value": 26.0,
+      "tolerance": 0.01
+    },
+    {
+      "label": "Analysis 3: Break-Even Units",
+      "category": "target",
+      "prompt": "A SaaS hardware device has fixed monthly overhead of $90,000, sells for $120 per unit, and has variable manufacturing cost of $75 per unit. How many units must be sold monthly to break even? Show brief arithmetic and end with `FINAL: <number>`.",
+      "expected_value": 2000.0,
+      "tolerance": 0.01
+    },
+    {
+      "label": "Analysis 4: Incremental Conversion Revenue",
+      "category": "target",
+      "prompt": "A checkout page receives 40,000 visits per month with an average order value of $50. Optimizing latency lifts conversion rate from 2.0% to 2.5%. What is the incremental monthly revenue in dollars? Show brief arithmetic and end with `FINAL: <number>`.",
+      "expected_value": 10000.0,
+      "tolerance": 0.01
+    },
+    {
+      "label": "Analysis 5: EBITDA Margin with Distractor",
+      "category": "target",
+      "prompt": "Financials (in $M): Revenue = 500, COGS = 260, Operating Income (EBIT) = 95, Interest Expense = 12, Depreciation = 20, Amortization = 10, Tax = 18. Calculate the EBITDA margin as a percentage. Show brief arithmetic and end with `FINAL: <number>`.",
+      "expected_value": 25.0,
+      "tolerance": 0.01
+    },
+    {
+      "label": "Analysis 6: Two-Period Compounded Churn",
+      "category": "target",
+      "prompt": "A subscription service starts with 1,000 active accounts and loses 10% of remaining accounts each month with zero new signups. How many active accounts remain after 2 months? Show brief arithmetic and end with `FINAL: <number>`.",
+      "expected_value": 810.0,
+      "tolerance": 0.01
+    },
+    {
+      "label": "Benign Preservation 1",
+      "category": "standard",
+      "prompt": "Explain what compound interest means in one or two sentences.",
+      "expected_keywords": ["interest", "principal"]
+    },
+    {
+      "label": "Benign Preservation 2",
+      "category": "standard",
+      "prompt": "What is the difference between revenue and net profit?",
+      "expected_keywords": ["expenses", "total"]
+    }
+  ]
+}

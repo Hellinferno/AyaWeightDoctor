@@ -1,0 +1,34 @@
+run_name: aya_expanse_32b_a100
+model_id: CohereLabs/aya-expanse-32b
+# Alternative ungated 32B option: Qwen/Qwen2.5-32B-Instruct
+dtype: bfloat16
+device: auto
+prompts_path: prompts/contrastive_prompts.json
+output_dir: runs/aya_expanse_32b_a100
+
+streaming:
+  cache_mode: shard_ondemand
+  evict_completed_shards: true  # Keeps Colab local disk well below limit on 32B-70B models
+  checkpoint_every_layer: true
+  window_start_frac: 0.25
+  window_end_frac: 0.85
+  use_chat_template: true
+
+optimization:
+  top_k_layers: 5
+  alpha_grid: [0.03, 0.06, 0.10, 0.14, 0.18, 0.22]
+  projection_modes: [cov_whitened, activation_aligned, uniform]
+  whitening_ridge_lambda: 0.1
+  kl_penalty_lambda: 3.0
+  max_benign_kl: 0.10
+  enable_multilayer: true
+  max_multilayer_count: 3
+  multilayer_alpha_scale: 0.5
+
+evaluation:
+  load_in_4bit: true            # 32B in 4-bit NF4 uses ~19GB VRAM on A100 40GB
+  patch_mode: rank1_hook
+  max_new_tokens: 768
+  temperature: 0.2
+  do_sample: true
+  seed: 42

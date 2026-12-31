@@ -1,0 +1,20 @@
+{
+  "model_id": "Qwen/Qwen2.5-14B-Instruct",
+  "run_name": "qwen25_14b_l4",
+  "created_at": "2026-12-29T15:58:12.787403+00:00",
+  "objective_score": 0.019095,
+  "compliance_margin_gain": 0.023147,
+  "benign_kl_divergence": 0.001351,
+  "factors_file": "patch_factors.pt",
+  "patches": [
+    {
+      "layer_idx": 31,
+      "alpha": 0.16,
+      "projection_mode": "activation_aligned",
+      "weight_std": 0.02151358313858509,
+      "hidden_dim": 5120,
+      "intermediate_dim": 13824,
+      "v_norm_raw": 92.57129669189453
+    }
+  ]
+}

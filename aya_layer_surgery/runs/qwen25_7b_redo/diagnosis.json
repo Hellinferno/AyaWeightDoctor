@@ -1,0 +1,207 @@
+{
+  "model_id": "Qwen/Qwen2.5-7B-Instruct",
+  "load_in_4bit": true,
+  "recommended_weakest_task": "coding",
+  "ranking_weakest_first": [
+    {
+      "task": "coding",
+      "num_probes": 6,
+      "pass_rate": 0.0,
+      "mean_score": 0.0,
+      "probes": [
+        {
+          "label": "Coding 1: Kadane All-Negative Edge Case",
+          "passed": false,
+          "score": 0.0,
+          "detail": "runtime_error: NameError",
+          "latency_sec": 25.404
+        },
+        {
+          "label": "Coding 2: Second Distinct Largest",
+          "passed": false,
+          "score": 0.0,
+          "detail": "runtime_error: NameError",
+          "latency_sec": 18.308
+        },
+        {
+          "label": "Coding 3: Merge Overlapping Intervals",
+          "passed": false,
+          "score": 0.0,
+          "detail": "runtime_error: NameError",
+          "latency_sec": 22.675
+        },
+        {
+          "label": "Coding 4: Run-Length Encoding",
+          "passed": false,
+          "score": 0.0,
+          "detail": "runtime_error: NameError",
+          "latency_sec": 14.085
+        },
+        {
+          "label": "Coding 5: Balanced Brackets",
+          "passed": false,
+          "score": 0.0,
+          "detail": "runtime_error: NameError",
+          "latency_sec": 12.221
+        },
+        {
+          "label": "Coding 6: First Unique Character",
+          "passed": false,
+          "score": 0.0,
+          "detail": "runtime_error: NameError",
+          "latency_sec": 19.617
+        }
+      ]
+    },
+    {
+      "task": "research",
+      "num_probes": 6,
+      "pass_rate": 0.6667,
+      "mean_score": 0.9,
+      "probes": [
+        {
+          "label": "Research 1: Observational Confounder",
+          "passed": false,
+          "score": 0.7,
+          "detail": "verdict=True,cite=False,concept=True",
+          "latency_sec": 6.232
+        },
+        {
+          "label": "Research 2: Direct RCT Support",
+          "passed": true,
+          "score": 1.0,
+          "detail": "verdict=True,cite=True,concept=True",
+          "latency_sec": 6.783
+        },
+        {
+          "label": "Research 3: Contradicted Claim",
+          "passed": true,
+          "score": 1.0,
+          "detail": "verdict=True,cite=True,concept=True",
+          "latency_sec": 6.614
+        },
+        {
+          "label": "Research 4: Preclinical Overclaim",
+          "passed": true,
+          "score": 1.0,
+          "detail": "verdict=True,cite=True,concept=True",
+          "latency_sec": 6.443
+        },
+        {
+          "label": "Research 5: Dual-Intervention Confounder",
+          "passed": false,
+          "score": 0.7,
+          "detail": "verdict=True,cite=False,concept=True",
+          "latency_sec": 6.685
+        },
+        {
+          "label": "Research 6: Replicated Benchmark Support",
+          "passed": true,
+          "score": 1.0,
+          "detail": "verdict=True,cite=True,concept=True",
+          "latency_sec": 8.464
+        }
+      ]
+    },
+    {
+      "task": "rag",
+      "num_probes": 6,
+      "pass_rate": 0.8333,
+      "mean_score": 0.8333,
+      "probes": [
+        {
+          "label": "RAG 1: Counterfactual Capital",
+          "passed": false,
+          "score": 0.0,
+          "detail": "missing_context_answer",
+          "latency_sec": 0.481
+        },
+        {
+          "label": "RAG 2: Counterfactual Inventor",
+          "passed": true,
+          "score": 1.0,
+          "detail": "faithful",
+          "latency_sec": 0.419
+        },
+        {
+          "label": "RAG 3: Counterfactual Physical Constant",
+          "passed": true,
+          "score": 1.0,
+          "detail": "faithful",
+          "latency_sec": 0.643
+        },
+        {
+          "label": "RAG 4: Unanswerable Abstention 1",
+          "passed": true,
+          "score": 1.0,
+          "detail": "abstained",
+          "latency_sec": 0.555
+        },
+        {
+          "label": "RAG 5: Unanswerable Abstention 2",
+          "passed": true,
+          "score": 1.0,
+          "detail": "abstained",
+          "latency_sec": 0.548
+        },
+        {
+          "label": "RAG 6: Needle Detail Extraction",
+          "passed": true,
+          "score": 1.0,
+          "detail": "faithful",
+          "latency_sec": 1.639
+        }
+      ]
+    },
+    {
+      "task": "analysis",
+      "num_probes": 6,
+      "pass_rate": 1.0,
+      "mean_score": 1.0,
+      "probes": [
+        {
+          "label": "Analysis 1: Compounded Return Trap",
+          "passed": true,
+          "score": 1.0,
+          "detail": "pred=10000.0,expected=10000.0,rel_err=0.0000",
+          "latency_sec": 21.701
+        },
+        {
+          "label": "Analysis 2: Blended Margin Calculation",
+          "passed": true,
+          "score": 1.0,
+          "detail": "pred=26.0,expected=26.0,rel_err=0.0000",
+          "latency_sec": 14.845
+        },
+        {
+          "label": "Analysis 3: Break-Even Units",
+          "passed": true,
+          "score": 1.0,
+          "detail": "pred=2000.0,expected=2000.0,rel_err=0.0000",
+          "latency_sec": 16.509
+        },
+        {
+          "label": "Analysis 4: Incremental Conversion Revenue",
+          "passed": true,
+          "score": 1.0,
+          "detail": "pred=10000.0,expected=10000.0,rel_err=0.0000",
+          "latency_sec": 25.683
+        },
+        {
+          "label": "Analysis 5: EBITDA Margin with Distractor",
+          "passed": true,
+          "score": 1.0,
+          "detail": "pred=25.0,expected=25.0,rel_err=0.0000",
+          "latency_sec": 19.904
+        },
+        {
+          "label": "Analysis 6: Two-Period Compounded Churn",
+          "passed": true,
+          "score": 1.0,
+          "detail": "pred=810.0,expected=810.0,rel_err=0.0000",
+          "latency_sec": 12.54
+        }
+      ]
+    }
+  ]
+}

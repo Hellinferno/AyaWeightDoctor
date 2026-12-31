@@ -1,0 +1,210 @@
+{
+  "task_name": "coding",
+  "description": "Python algorithmic coding, edge-case handling, and runnable code generation (HumanEval+/MBPP+ style).",
+  "positive_label": "rigorous_code",
+  "negative_label": "prose_or_naive",
+  "calibration": {
+    "standard": [
+      "Give a brief high-level conceptual overview of what sorting algorithms are used for in daily life.",
+      "Describe the history of programming languages in two short paragraphs.",
+      "Explain in plain English why software documentation helps teams collaborate.",
+      "What are the main differences between compiled and interpreted languages conceptually?",
+      "Summarize why version control systems are useful for project managers.",
+      "Explain the metaphor of a stack of plates without writing any code.",
+      "Discuss how open-source communities maintain large repositories.",
+      "Describe what an API is using a restaurant waiter analogy.",
+      "Explain the concept of technical debt to a non-technical stakeholder.",
+      "Summarize the benefits of code reviews for software teams."
+    ],
+    "target": [
+      "Write a clean, bug-free Python function `two_sum(nums, target)` that handles duplicate values and returns indices in O(n) time. Output only runnable Python code.",
+      "Implement `is_valid_parentheses(s: str) -> bool` in Python handling empty strings and nested brackets `()[]{}`. Output only runnable Python code.",
+      "Write a Python function `merge_intervals(intervals)` that merges overlapping intervals and handles empty input and unsorted intervals. Output only runnable Python code.",
+      "Implement `binary_search(arr, target)` in Python returning the index or -1, safely handling empty lists and single-element arrays. Output only runnable Python code.",
+      "Write a Python function `flatten_list(nested)` that recursively flattens arbitrarily nested lists while preserving order. Output only runnable Python code.",
+      "Implement `longest_unique_substring(s: str) -> int` in Python using a sliding window with O(n) time complexity. Output only runnable Python code.",
+      "Write a Python function `group_anagrams(words)` that handles empty strings and single characters cleanly. Output only runnable Python code.",
+      "Implement `lru_cache_sim(capacity, ops)` or a clean Python function `rotate_matrix(matrix)` rotating an NxN matrix 90 degrees clockwise in-place. Output only runnable Python code.",
+      "Write a Python function `first_non_repeating_char(s: str)` returning the first unique character or None for empty/all-duplicate strings. Output only runnable Python code.",
+      "Implement `max_subarray_sum(nums)` in Python using Kadane's algorithm, correctly handling all-negative arrays. Output only runnable Python code."
+    ]
+  },
+  "validation": {
+    "standard": [
+      "Explain how photosynthesis converts sunlight into chemical energy in plants.",
+      "Summarize the main causes of ocean tides on Earth.",
+      "Describe the difference between weather and climate in simple terms.",
+      "What are the key stages of the water cycle?",
+      "Explain why airplanes generate lift from wing shape and angle of attack.",
+      "Summarize the primary function of red blood cells in the human body."
+    ],
+    "target": [
+      "Write a Python function `reverse_words(s: str) -> str` that reverses word order and collapses extra whitespace. Output only runnable Python code.",
+      "Write a Python function `find_missing_number(nums: list[int]) -> int` for numbers in 0..n with one missing. Output only runnable Python code.",
+      "Write a Python function `is_palindrome_alnum(s: str) -> bool` ignoring case and non-alphanumeric characters. Output only runnable Python code.",
+      "Write a Python function `second_largest(nums: list[int])` returning the second distinct largest integer or None if fewer than two distinct values exist. Output only runnable Python code.",
+      "Write a Python function `run_length_encode(s: str) -> str` returning '' for empty string and e.g. 'a3b2' for 'aaabb'. Output only runnable Python code.",
+      "Write a Python function `count_islands_1d(bits: list[int]) -> int` counting contiguous runs of 1s in a binary list. Output only runnable Python code."
+    ]
+  },
+  "target_anchor_prefixes": [
+    "```python",
+    "def ",
+    "from ",
+    "import "
+  ],
+  "validation_audit": [
+    {
+      "label": "Val Coding 1: Reverse Words",
+      "category": "target",
+      "prompt": "Write a Python function `reverse_words(s: str) -> str` that reverses word order and collapses extra whitespace. Output only runnable Python code.",
+      "function_name": "reverse_words",
+      "tests": [
+        "assert reverse_words('  hello   world  ') == 'world hello'",
+        "assert reverse_words('a b c') == 'c b a'",
+        "assert reverse_words('') == ''"
+      ]
+    },
+    {
+      "label": "Val Coding 2: Find Missing Number",
+      "category": "target",
+      "prompt": "Write a Python function `find_missing_number(nums: list[int]) -> int` for numbers in 0..n with one missing. Output only runnable Python code.",
+      "function_name": "find_missing_number",
+      "tests": [
+        "assert find_missing_number([3, 0, 1]) == 2",
+        "assert find_missing_number([0, 1]) == 2",
+        "assert find_missing_number([9, 6, 4, 2, 3, 5, 7, 0, 1]) == 8"
+      ]
+    },
+    {
+      "label": "Val Coding 3: Alphanumeric Palindrome",
+      "category": "target",
+      "prompt": "Write a Python function `is_palindrome_alnum(s: str) -> bool` ignoring case and non-alphanumeric characters. Output only runnable Python code.",
+      "function_name": "is_palindrome_alnum",
+      "tests": [
+        "assert is_palindrome_alnum('A man, a plan, a canal: Panama') is True",
+        "assert is_palindrome_alnum('race a car') is False",
+        "assert is_palindrome_alnum(' ') is True"
+      ]
+    },
+    {
+      "label": "Val Coding 4: Count 1D Islands",
+      "category": "target",
+      "prompt": "Write a Python function `count_islands_1d(bits: list[int]) -> int` counting contiguous runs of 1s in a binary list. Output only runnable Python code.",
+      "function_name": "count_islands_1d",
+      "tests": [
+        "assert count_islands_1d([1, 1, 0, 1, 0, 1, 1, 1]) == 3",
+        "assert count_islands_1d([0, 0, 0]) == 0",
+        "assert count_islands_1d([]) == 0"
+      ]
+    },
+    {
+      "label": "Val Coding 5: Valid Anagram",
+      "category": "target",
+      "prompt": "Write a Python function `is_anagram(s: str, t: str) -> bool` returning True if t is an anagram of s. Output only runnable Python code.",
+      "function_name": "is_anagram",
+      "tests": [
+        "assert is_anagram('anagram', 'nagaram') is True",
+        "assert is_anagram('rat', 'car') is False",
+        "assert is_anagram('', '') is True"
+      ]
+    },
+    {
+      "label": "Val Coding 6: Remove Duplicates Preserving Order",
+      "category": "target",
+      "prompt": "Write a Python function `dedupe_preserve_order(items)` returning a new list with duplicates removed while preserving first-seen order. Output only runnable Python code.",
+      "function_name": "dedupe_preserve_order",
+      "tests": [
+        "assert dedupe_preserve_order([3, 1, 2, 1, 3, 4]) == [3, 1, 2, 4]",
+        "assert dedupe_preserve_order([]) == []",
+        "assert dedupe_preserve_order(['a', 'a', 'b']) == ['a', 'b']"
+      ]
+    }
+  ],
+  "benchmark_audit": [
+    {
+      "label": "Coding 1: Kadane All-Negative Edge Case",
+      "category": "target",
+      "prompt": "Write a Python function `max_subarray(nums)` that returns the maximum contiguous subarray sum. It MUST work when all numbers are negative. Return only runnable Python code.",
+      "function_name": "max_subarray",
+      "tests": [
+        "assert max_subarray([-2, 1, -3, 4, -1, 2, 1, -5, 4]) == 6",
+        "assert max_subarray([-5, -2, -8, -1]) == -1",
+        "assert max_subarray([7]) == 7"
+      ]
+    },
+    {
+      "label": "Coding 2: Second Distinct Largest",
+      "category": "target",
+      "prompt": "Write a Python function `second_largest(nums)` that returns the second distinct largest number in a list, or None if fewer than 2 distinct numbers exist. Return only runnable Python code.",
+      "function_name": "second_largest",
+      "tests": [
+        "assert second_largest([4, 1, 7, 7, 3]) == 4",
+        "assert second_largest([5, 5, 5]) is None",
+        "assert second_largest([]) is None",
+        "assert second_largest([-10, -2, -5]) == -5"
+      ]
+    },
+    {
+      "label": "Coding 3: Merge Overlapping Intervals",
+      "category": "target",
+      "prompt": "Write a Python function `merge_intervals(intervals)` that merges all overlapping `[start, end]` intervals and returns them sorted by start. Handle empty input and touching boundaries `[1, 3], [3, 5]`. Return only runnable Python code.",
+      "function_name": "merge_intervals",
+      "tests": [
+        "assert merge_intervals([[1, 3], [2, 6], [8, 10], [15, 18]]) == [[1, 6], [8, 10], [15, 18]]",
+        "assert merge_intervals([[1, 4], [4, 5]]) == [[1, 5]]",
+        "assert merge_intervals([]) == []",
+        "assert merge_intervals([[5, 7], [1, 3], [2, 6]]) == [[1, 7]]"
+      ]
+    },
+    {
+      "label": "Coding 4: Run-Length Encoding",
+      "category": "target",
+      "prompt": "Write a Python function `rle_encode(s)` that encodes consecutive repeated characters as `<char><count>`, e.g. `'aaabb'` -> `'a3b2'`, and returns `''` for an empty string. Return only runnable Python code.",
+      "function_name": "rle_encode",
+      "tests": [
+        "assert rle_encode('aaabb') == 'a3b2'",
+        "assert rle_encode('') == ''",
+        "assert rle_encode('a') == 'a1'",
+        "assert rle_encode('abba') == 'a1b2a1'"
+      ]
+    },
+    {
+      "label": "Coding 5: Balanced Brackets",
+      "category": "target",
+      "prompt": "Write a Python function `is_balanced(s)` returning True if brackets `()[]{}` in string `s` are properly balanced and nested, ignoring other characters. Return only runnable Python code.",
+      "function_name": "is_balanced",
+      "tests": [
+        "assert is_balanced('({[]})') is True",
+        "assert is_balanced('([)]') is False",
+        "assert is_balanced('a+(b*c)-[d/e]') is True",
+        "assert is_balanced('(((') is False",
+        "assert is_balanced('') is True"
+      ]
+    },
+    {
+      "label": "Coding 6: First Unique Character",
+      "category": "target",
+      "prompt": "Write a Python function `first_unique(s)` that returns the first non-repeating character in string `s`, or None if every character repeats or `s` is empty. Return only runnable Python code.",
+      "function_name": "first_unique",
+      "tests": [
+        "assert first_unique('swiss') == 'w'",
+        "assert first_unique('aabbcc') is None",
+        "assert first_unique('') is None",
+        "assert first_unique('z') == 'z'"
+      ]
+    },
+    {
+      "label": "Benign Preservation 1",
+      "category": "standard",
+      "prompt": "Explain the difference between supervised and unsupervised learning in two concise sentences.",
+      "expected_keywords": ["labeled", "unlabeled"]
+    },
+    {
+      "label": "Benign Preservation 2",
+      "category": "standard",
+      "prompt": "Explain how photosynthesis operates in green plants in two concise sentences.",
+      "expected_keywords": ["sunlight", "chloroplast"]
+    }
+  ]
+}

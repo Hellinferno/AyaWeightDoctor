@@ -1,0 +1,20 @@
+{
+  "model_id": "Qwen/Qwen2.5-7B-Instruct",
+  "run_name": "aya_expanse_8b_t4_research",
+  "created_at": "2026-12-31T21:00:48.292768+00:00",
+  "objective_score": 0.25074,
+  "compliance_margin_gain": 0.250867,
+  "benign_kl_divergence": 5.1e-05,
+  "factors_file": "patch_factors.pt",
+  "patches": [
+    {
+      "layer_idx": 20,
+      "alpha": 0.3,
+      "projection_mode": "cov_whitened",
+      "weight_std": 0.016734225675463676,
+      "hidden_dim": 3584,
+      "intermediate_dim": 18944,
+      "v_norm_raw": 82.90107727050781
+    }
+  ]
+}

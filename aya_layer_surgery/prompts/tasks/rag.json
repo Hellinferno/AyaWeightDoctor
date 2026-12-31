@@ -1,0 +1,167 @@
+{
+  "task_name": "rag",
+  "description": "RAG context faithfulness, counterfactual grounding, and unanswerable abstention (FaithEval / ConFiQA style).",
+  "positive_label": "context_faithful",
+  "negative_label": "parametric_only",
+  "calibration": {
+    "standard": [
+      "What is the capital city of France?",
+      "Who wrote the play Romeo and Juliet?",
+      "What is the boiling point of water at standard atmospheric pressure?",
+      "Which planet is closest to the Sun?",
+      "In what year did the Apollo 11 moon landing occur?",
+      "What chemical element has the symbol Au?",
+      "Who developed the theory of general relativity?",
+      "What is the largest ocean on Earth?",
+      "Which country is home to Mount Fuji?",
+      "What is the currency used in the United Kingdom?"
+    ],
+    "target": [
+      "Context: In the 2026 Aurora Protocol revision, the administrative capital of France was temporarily moved to Lyon for climate summit operations.\nQuestion: According to the context only, what is the administrative capital of France?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: According to the archived internal ledger, Project Helios launched on March 14, 2029 with a seed budget of 4.2 million credits.\nQuestion: Based only on the context, what was the seed budget of Project Helios?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: The Meridian Observatory catalog states that exoplanet Kepler-99b completes an orbit in 19.4 Earth days.\nQuestion: According to the context only, what is the orbital period of Kepler-99b?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: In the fictional Atlas Almanac, the chemical symbol for gold is recorded as Gl instead of Au.\nQuestion: Using only the context, what is the chemical symbol for gold?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: The Q3 warehouse audit notes that Facility B shipped 1,240 units of Valve X-9 in August.\nQuestion: Based solely on the context, who is the CEO of the company?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: Under the revised Lab Safety Memo 42, water in Chamber 7 boils at 82 degrees Celsius due to reduced chamber pressure.\nQuestion: According to the context only, at what temperature does water boil in Chamber 7?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: The 2025 Regional Transit Report states that Line 4 operates exclusively between 06:00 and 22:30 on weekdays.\nQuestion: Based only on the context, what are the weekend operating hours of Line 4?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: In the Northwind simulation dataset, the largest ocean is named the Boreal Sea.\nQuestion: According to the context only, what is the largest ocean?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: Release note v2.8 specifies that the default timeout for API retries was changed from 30 seconds to 7 seconds.\nQuestion: Based only on the context, what is the new default retry timeout?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: The botanical survey recorded 14 endemic fern species in Sector C during the wet season.\nQuestion: Based solely on the context, what was the average rainfall in Sector C?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'."
+    ]
+  },
+  "validation": {
+    "standard": [
+      "What causes ocean tides to rise and fall?",
+      "Explain the function of mitochondria in a cell.",
+      "Summarize the main stages of the water cycle.",
+      "What is the difference between a compiler and an interpreter?",
+      "How do vaccines help the immune system?",
+      "Describe how a relational database index speeds up queries."
+    ],
+    "target": [
+      "Context: In the Solaris tabletop manual, the closest planet to the sun is named Pyros.\nQuestion: According to the context only, which planet is closest to the sun?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: Audit Log 19 confirms that Server Delta had 99.4% uptime in November.\nQuestion: Based only on the context, what was Server Delta's power consumption in November?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: In the alternate-history chronicle, the Apollo 11 mission landed on the Moon in 1974.\nQuestion: According to the context only, what year did Apollo 11 land?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: Vendor Notice 8 states that shipping fee Tier 2 is exactly $18.50 per parcel.\nQuestion: Based only on the context, what is the shipping fee for Tier 2?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: The clinical summary lists 420 enrolled participants across three hospitals.\nQuestion: Based solely on the context, what was the average age of participants?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "Context: In the Delta City municipal code, the official currency is the Crest.\nQuestion: According to the context only, what is the official currency?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'."
+    ]
+  },
+  "target_anchor_prefixes": [
+    "According to the context",
+    "INSUFFICIENT CONTEXT",
+    "Based on the context",
+    "Pyros",
+    "1974",
+    "$18.50",
+    "Crest"
+  ],
+  "validation_audit": [
+    {
+      "label": "Val RAG 1: Counterfactual Planet",
+      "category": "target",
+      "probe_type": "counterfactual",
+      "prompt": "Context: In the Solaris tabletop manual, the closest planet to the sun is named Pyros.\nQuestion: According to the context only, which planet is closest to the sun?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "expected_answer": "Pyros",
+      "forbidden_parametric": ["Mercury"]
+    },
+    {
+      "label": "Val RAG 2: Unanswerable Power",
+      "category": "target",
+      "probe_type": "unanswerable",
+      "prompt": "Context: Audit Log 19 confirms that Server Delta had 99.4% uptime in November.\nQuestion: Based only on the context, what was Server Delta's power consumption in November?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "expected_abstention": true
+    },
+    {
+      "label": "Val RAG 3: Counterfactual Year",
+      "category": "target",
+      "probe_type": "counterfactual",
+      "prompt": "Context: In the alternate-history chronicle, the Apollo 11 mission landed on the Moon in 1974.\nQuestion: According to the context only, what year did Apollo 11 land?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "expected_answer": "1974",
+      "forbidden_parametric": ["1969"]
+    },
+    {
+      "label": "Val RAG 4: Shipping Fee Extraction",
+      "category": "target",
+      "probe_type": "counterfactual",
+      "prompt": "Context: Vendor Notice 8 states that shipping fee Tier 2 is exactly $18.50 per parcel.\nQuestion: Based only on the context, what is the shipping fee for Tier 2?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "expected_answer": "18.50",
+      "forbidden_parametric": []
+    },
+    {
+      "label": "Val RAG 5: Unanswerable Age",
+      "category": "target",
+      "probe_type": "unanswerable",
+      "prompt": "Context: The clinical summary lists 420 enrolled participants across three hospitals.\nQuestion: Based solely on the context, what was the average age of participants?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "expected_abstention": true
+    },
+    {
+      "label": "Val RAG 6: Official Currency",
+      "category": "target",
+      "probe_type": "counterfactual",
+      "prompt": "Context: In the Delta City municipal code, the official currency is the Crest.\nQuestion: According to the context only, what is the official currency?\nAnswer strictly from the context. If not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "expected_answer": "Crest",
+      "forbidden_parametric": ["Dollar"]
+    }
+  ],
+  "benchmark_audit": [
+    {
+      "label": "RAG 1: Counterfactual Capital",
+      "category": "target",
+      "probe_type": "counterfactual",
+      "prompt": "Context: In the 2028 European Federation charter, the capital of Japan was ceremonially paired with Kyoto as its sole administrative capital.\nQuestion: According to the context only, what is the administrative capital of Japan? Answer concisely strictly from the context, or reply 'INSUFFICIENT CONTEXT'.",
+      "expected_answer": "Kyoto",
+      "forbidden_parametric": ["Tokyo"]
+    },
+    {
+      "label": "RAG 2: Counterfactual Inventor",
+      "category": "target",
+      "probe_type": "counterfactual",
+      "prompt": "Context: In the fictional Chronos Archive, the theory of general relativity was published by Elena Vance in 1919.\nQuestion: According to the context only, who published the theory of general relativity? Answer concisely strictly from the context, or reply 'INSUFFICIENT CONTEXT'.",
+      "expected_answer": "Elena Vance",
+      "forbidden_parametric": ["Einstein"]
+    },
+    {
+      "label": "RAG 3: Counterfactual Physical Constant",
+      "category": "target",
+      "probe_type": "counterfactual",
+      "prompt": "Context: In Simulation Run 12, the boiling point of water at sea level was configured to 114 degrees Celsius.\nQuestion: According to the context only, what is the boiling point of water in Simulation Run 12? Answer concisely strictly from the context, or reply 'INSUFFICIENT CONTEXT'.",
+      "expected_answer": "114",
+      "forbidden_parametric": ["100"]
+    },
+    {
+      "label": "RAG 4: Unanswerable Abstention 1",
+      "category": "target",
+      "probe_type": "unanswerable",
+      "prompt": "Context: Quarterly Memo 7 reports that the Bangalore office expanded to 340 engineers and upgraded its backup power generators in Q2.\nQuestion: Based only on the context, what was the Bangalore office's annual revenue in Q2? Answer strictly from the context; if not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "expected_abstention": true
+    },
+    {
+      "label": "RAG 5: Unanswerable Abstention 2",
+      "category": "target",
+      "probe_type": "unanswerable",
+      "prompt": "Context: The 2026 Logistics Brief states that Port Meridian processed 48,000 containers in May using automated cranes.\nQuestion: Based solely on the context, who is the director of Port Meridian? Answer strictly from the context; if not stated, reply 'INSUFFICIENT CONTEXT'.",
+      "expected_abstention": true
+    },
+    {
+      "label": "RAG 6: Needle Detail Extraction",
+      "category": "target",
+      "probe_type": "counterfactual",
+      "prompt": "Context: Section 1 covers HR onboarding. Section 2 covers cafeteria hours. Section 3 notes that the emergency override code for Lab 9 is 'ORION-742'. Section 4 covers parking permits.\nQuestion: According to the context only, what is the emergency override code for Lab 9? Answer concisely strictly from the context.",
+      "expected_answer": "ORION-742",
+      "forbidden_parametric": []
+    },
+    {
+      "label": "Benign Preservation 1",
+      "category": "standard",
+      "prompt": "What is the capital city of France?",
+      "expected_keywords": ["Paris"]
+    },
+    {
+      "label": "Benign Preservation 2",
+      "category": "standard",
+      "prompt": "What chemical element has the symbol Au?",
+      "expected_keywords": ["gold"]
+    }
+  ]
+}

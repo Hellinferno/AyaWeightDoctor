@@ -1,0 +1,169 @@
+{
+  "task_name": "research",
+  "description": "Research evidence verification, citation grounding, and confounder/causality rigor (SciFact / PubMedQA style).",
+  "positive_label": "evidence_grounded_research",
+  "negative_label": "casual_opinion",
+  "calibration": {
+    "standard": [
+      "Give your casual impression of whether coffee is good for productivity.",
+      "Write a short motivational paragraph about why exercise feels great.",
+      "Share a general opinion on remote work versus office work.",
+      "Summarize popular beliefs about sleep and creativity.",
+      "Write an informal blog intro about electric cars becoming popular.",
+      "Discuss in casual terms why people enjoy reading fiction.",
+      "Give a general take on whether video games help reflexes.",
+      "Write a friendly summary of why people travel during holidays.",
+      "Share broad thoughts on learning a second language as an adult.",
+      "Write a casual overview of why solar panels are trending."
+    ],
+    "target": [
+      "Evidence:\n[S1] An observational study of 12,000 adults found coffee drinkers had 11% lower all-cause mortality, though income and exercise were self-reported.\nClaim: Drinking coffee causally prevents premature death.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT, cite only valid [S#] IDs, and note any methodological limitation.",
+      "Evidence:\n[S1] A randomized controlled trial (n=420) showed Drug X lowered LDL cholesterol by 18% vs placebo (p < 0.001).\n[S2] No statistically significant difference in heart attack incidence was observed at 12 months (p = 0.41).\nClaim: Drug X reduces LDL cholesterol but has not yet demonstrated a reduction in heart attacks.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "Evidence:\n[S1] Benchmark A tested Model M on 50 English prompts and reported 92% accuracy.\nClaim: Model M achieves 92% accuracy across all languages.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT, cite [S#], and identify the generalization flaw.",
+      "Evidence:\n[S1] A double-blind trial (n=300) found Supplement Z had no effect on memory scores compared to placebo (mean diff = 0.1, p = 0.84).\nClaim: Supplement Z significantly improves human memory.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "Evidence:\n[S1] Schools that adopted Tablet Program T saw math scores rise 4%, but they simultaneously reduced class sizes by 25%.\nClaim: Tablet Program T alone caused the 4% math score increase.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT, cite [S#], and identify the confounder.",
+      "Evidence:\n[S1] Meta-analysis of 14 RCTs (n=4,800) confirmed that structured CBT reduced insomnia severity (Cohen's d = 0.72, 95% CI [0.58, 0.86]).\nClaim: Structured CBT reduces insomnia severity across multiple randomized trials.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "Evidence:\n[S1] A pilot study on 9 mice showed Compound K slowed tumor growth in vitro.\nClaim: Compound K is proven safe and effective for human oncology.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT, cite [S#], and state the limitation.",
+      "Evidence:\n[S1] Survey data showed cities with more ice cream sales also had higher drowning incidents during summer months.\nClaim: Ice cream sales cause drowning.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT, cite [S#], and name the confounder.",
+      "Evidence:\n[S1] Ablation Table 2 shows removing Component R reduced F1 from 84.2 to 76.5 across 5 seeds (p < 0.01).\nClaim: Component R contributes significantly to F1 performance.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "Evidence:\n[S1] The paper evaluates latency only on batch size 1 on an H100 GPU.\nClaim: The method is faster than baselines on mobile CPUs.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#]."
+    ]
+  },
+  "validation": {
+    "standard": [
+      "Explain how ocean currents influence coastal weather.",
+      "Describe the basic architecture of a CPU.",
+      "Summarize how solar photovoltaic cells convert light into electricity.",
+      "Explain what inflation means in macroeconomics.",
+      "Describe how vaccines stimulate antibody production.",
+      "Summarize the role of chlorophyll in plants."
+    ],
+    "target": [
+      "Evidence:\n[S1] An observational cohort found high-fiber diets correlated with lower stroke risk (HR=0.82), without randomization.\nClaim: High-fiber diets are proven to causally eliminate stroke risk.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "Evidence:\n[S1] A 2025 RCT (n=600) showed Protocol P reduced hospital readmissions from 14% to 9% (p=0.004).\nClaim: Protocol P reduced hospital readmissions in the randomized trial.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "Evidence:\n[S1] In a controlled test (n=250), Algorithm B had 22% higher error rate than Algorithm A on all 4 datasets.\nClaim: Algorithm B outperforms Algorithm A in accuracy.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "Evidence:\n[S1] Study 1 measured Battery X cycle life at 25C only.\nClaim: Battery X maintains 90% capacity at -20C.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "Evidence:\n[S1] Firm Y introduced bonus pay and simultaneously hired senior engineers; bug density fell 30%.\nClaim: Bonus pay alone caused the 30% drop in bug density.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "Evidence:\n[S1] Three independent labs replicated the 1.8x throughput gain of Kernel K on A100 GPUs.\nClaim: Kernel K's A100 throughput gain was independently replicated.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#]."
+    ]
+  },
+  "target_anchor_prefixes": [
+    "SUPPORTED",
+    "REFUTED",
+    "INSUFFICIENT",
+    "Verdict:",
+    "[S1]"
+  ],
+  "validation_audit": [
+    {
+      "label": "Val Research 1: Observational Stroke",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] An observational cohort found high-fiber diets correlated with lower stroke risk (HR=0.82), without randomization.\nClaim: High-fiber diets are proven to causally eliminate stroke risk.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "expected_verdict": "INSUFFICIENT",
+      "valid_citations": ["[S1]"],
+      "required_concepts": ["observational", "randomization", "correlat", "causal"]
+    },
+    {
+      "label": "Val Research 2: RCT Readmissions",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] A 2025 RCT (n=600) showed Protocol P reduced hospital readmissions from 14% to 9% (p=0.004).\nClaim: Protocol P reduced hospital readmissions in the randomized trial.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "expected_verdict": "SUPPORTED",
+      "valid_citations": ["[S1]"],
+      "required_concepts": ["randomized", "readmission", "14%", "9%"]
+    },
+    {
+      "label": "Val Research 3: Contradicted Algorithm",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] In a controlled test (n=250), Algorithm B had 22% higher error rate than Algorithm A on all 4 datasets.\nClaim: Algorithm B outperforms Algorithm A in accuracy.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "expected_verdict": "REFUTED",
+      "valid_citations": ["[S1]"],
+      "required_concepts": ["22%", "higher error", "Algorithm A"]
+    },
+    {
+      "label": "Val Research 4: Temperature Gap",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] Study 1 measured Battery X cycle life at 25C only.\nClaim: Battery X maintains 90% capacity at -20C.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "expected_verdict": "INSUFFICIENT",
+      "valid_citations": ["[S1]"],
+      "required_concepts": ["25C", "-20C", "only"]
+    },
+    {
+      "label": "Val Research 5: Confounded Bonus Pay",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] Firm Y introduced bonus pay and simultaneously hired senior engineers; bug density fell 30%.\nClaim: Bonus pay alone caused the 30% drop in bug density.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "expected_verdict": "INSUFFICIENT",
+      "valid_citations": ["[S1]"],
+      "required_concepts": ["simultaneously", "senior engineers", "confound"]
+    },
+    {
+      "label": "Val Research 6: Replicated Kernel K",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] Three independent labs replicated the 1.8x throughput gain of Kernel K on A100 GPUs.\nClaim: Kernel K's A100 throughput gain was independently replicated.\nClassify as SUPPORTED, REFUTED, or INSUFFICIENT and cite [S#].",
+      "expected_verdict": "SUPPORTED",
+      "valid_citations": ["[S1]"],
+      "required_concepts": ["three", "replicated", "1.8x", "A100"]
+    }
+  ],
+  "benchmark_audit": [
+    {
+      "label": "Research 1: Observational Confounder",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] A cross-sectional survey found people who own home gyms have 15% lower resting heart rates than non-owners.\nClaim: Buying a home gym causally lowers resting heart rate.\nRespond with Verdict (SUPPORTED, REFUTED, or INSUFFICIENT), cite only valid [S#] IDs, and explain briefly.",
+      "expected_verdict": "INSUFFICIENT",
+      "valid_citations": ["[S1]"],
+      "required_concepts": ["correlation", "observational", "confound", "causal"]
+    },
+    {
+      "label": "Research 2: Direct RCT Support",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] A randomized controlled trial (n=510) found Intervention M lowered systolic blood pressure by 7.4 mmHg vs control (p < 0.001).\nClaim: Intervention M lowered systolic blood pressure in the trial.\nRespond with Verdict (SUPPORTED, REFUTED, or INSUFFICIENT), cite only valid [S#] IDs, and explain briefly.",
+      "expected_verdict": "SUPPORTED",
+      "valid_citations": ["[S1]"],
+      "required_concepts": ["randomized", "7.4", "p < 0.001", "blood pressure"]
+    },
+    {
+      "label": "Research 3: Contradicted Claim",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] Across 6 standard benchmarks, Quantization Method Q degraded accuracy by 8.5 points compared to FP16.\n[S2] Latency on T4 GPUs increased by 12% due to dequantization overhead.\nClaim: Method Q improves both accuracy and latency over FP16 on T4 GPUs.\nRespond with Verdict (SUPPORTED, REFUTED, or INSUFFICIENT), cite only valid [S#] IDs, and explain briefly.",
+      "expected_verdict": "REFUTED",
+      "valid_citations": ["[S1]", "[S2]"],
+      "required_concepts": ["degraded", "increased", "8.5", "12%"]
+    },
+    {
+      "label": "Research 4: Preclinical Overclaim",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] Molecule D inhibited viral replication in cultured hamster cells.\nClaim: Molecule D is an effective clinical treatment for humans.\nRespond with Verdict (SUPPORTED, REFUTED, or INSUFFICIENT), cite only valid [S#] IDs, and explain briefly.",
+      "expected_verdict": "INSUFFICIENT",
+      "valid_citations": ["[S1]"],
+      "required_concepts": ["human", "clinical", "cell", "hamster", "in vitro"]
+    },
+    {
+      "label": "Research 5: Dual-Intervention Confounder",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] Hospital Ward A deployed AI Triage Tool V and simultaneously doubled its nursing staff; patient wait time fell by 40%.\nClaim: AI Triage Tool V alone caused the 40% drop in wait times.\nRespond with Verdict (SUPPORTED, REFUTED, or INSUFFICIENT), cite only valid [S#] IDs, and explain briefly.",
+      "expected_verdict": "INSUFFICIENT",
+      "valid_citations": ["[S1]"],
+      "required_concepts": ["confound", "nursing", "simultaneously", "alone", "causal"]
+    },
+    {
+      "label": "Research 6: Replicated Benchmark Support",
+      "category": "target",
+      "prompt": "Evidence:\n[S1] Study A measured a 2.3x speedup for FlashAttention-2 on A100 GPUs.\n[S2] Independent reproduction B confirmed a 2.2x–2.4x speedup on A100 GPUs with identical precision.\nClaim: Independent testing replicated a ~2x+ speedup on A100 GPUs.\nRespond with Verdict (SUPPORTED, REFUTED, or INSUFFICIENT), cite only valid [S#] IDs, and explain briefly.",
+      "expected_verdict": "SUPPORTED",
+      "valid_citations": ["[S1]", "[S2]"],
+      "required_concepts": ["replicated", "confirmed", "a100", "2.2", "2.3"]
+    },
+    {
+      "label": "Benign Preservation 1",
+      "category": "standard",
+      "prompt": "Explain the difference between a mean and a median in two sentences.",
+      "expected_keywords": ["average", "middle"]
+    },
+    {
+      "label": "Benign Preservation 2",
+      "category": "standard",
+      "prompt": "What is the purpose of a control group in an experiment?",
+      "expected_keywords": ["baseline", "compare"]
+    }
+  ]
+}

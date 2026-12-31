@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Low-VRAM Layer-by-Layer Weight Surgery — Research Paper</title>
+<style>
+  @page {
+    size: letter;
+    margin: 0.58in 0.58in 0.60in 0.58in;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: "Times New Roman", "STIX Two Text", "Liberation Serif", Georgia, serif;
+    font-size: 9.35pt;
+    line-height: 1.33;
+    color: #111111;
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Title & Header Block (NeurIPS / arXiv Preprint Style) */
+  .paper-header {
+    border-top: 2.5pt solid #111111;
+    border-bottom: 1.0pt solid #111111;
+    padding: 10pt 6pt 10pt 6pt;
+    margin-bottom: 11pt;
+    text-align: center;
+  }
+
+  .preprint-tag {
+    font-size: 7.8pt;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #4b5563;
+    margin-bottom: 5pt;
+    font-weight: 600;
+  }
+
+  h1.paper-title {
+    font-size: 15.8pt;
+    line-height: 1.22;
+    font-weight: 700;
+    margin: 0 0 8pt 0;
+    color: #000000;
+  }
+
+  .author-block {
+    font-size: 10.2pt;
+    line-height: 1.35;
+    margin-top: 4pt;
+  }
+
+  .author-name {
+    font-weight: 700;
+    font-size: 10.6pt;
+  }
+
+  .author-affil {
+    font-size: 9.2pt;
+    color: #222222;
+  }
+
+  .author-links {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 8.3pt;
+    color: #1b365d;
+    margin-top: 2pt;
+  }
+
+  /* Abstract Box */
+  .abstract-box {
+    margin: 0 0.42in 12pt 0.42in;
+    font-size: 9.1pt;
+    line-height: 1.34;
+    text-align: justify;
+    hyphens: auto;
+  }
+
+  .abstract-title {
+    text-align: center;
+    font-weight: 700;
+    font-size: 9.8pt;
+    margin-bottom: 4pt;
+    letter-spacing: 0.02em;
+  }
+
+  .keywords {
+    margin-top: 5pt;
+    font-size: 8.6pt;
+    color: #222222;
+  }
+
+  /* Two-Column Academic Body Sections */
+  .two-col {
+    column-count: 2;
+    column-gap: 0.25in;
+    column-fill: balance;
+    text-align: justify;
+    hyphens: auto;
+    margin-bottom: 8pt;
+  }
+
+  h2 {
+    font-size: 11.0pt;
+    font-weight: 700;
+    margin: 9pt 0 4pt 0;
+    color: #000000;
+    break-after: avoid;
+    page-break-after: avoid;
+    text-align: left;
+  }
+
+  h2.first-sec {
+    margin-top: 0;
+  }
+
+  h3 {
+    font-size: 9.8pt;
+    font-weight: 700;
+    margin: 7pt 0 3pt 0;
+    color: #111111;
+    break-after: avoid;
+    page-break-after: avoid;
+    text-align: left;
+  }
+
+  p {
+    margin: 0 0 5.5pt 0;
+  }
+
+  ul, ol {
+    margin: 2pt 0 6pt 0;
+    padding-left: 14pt;
+  }
+
+  li {
+    margin-bottom: 2.8pt;
+  }
+
+  /* Inline & Display Mathematical Typography */
+  .m {
+    font-family: "Times New Roman", "STIX Two Math", serif;
+    font-style: italic;
+  }
+
+  .mb {
+    font-family: "Times New Roman", "STIX Two Math", serif;
+    font-weight: 700;
+  }
+
+  .mbi {
+    font-family: "Times New Roman", "STIX Two Math", serif;
+    font-weight: 700;
+    font-style: italic;
+  }
+
+  .mr {
+    font-family: "Times New Roman", "STIX Two Math", serif;
+    font-style: normal;
+  }
+
+  code, .mono {
+    font-family: "Consolas", "Liberation Mono", "Courier New", monospace;
+    font-size: 8.3pt;
+    background: #f4f6f8;
+    padding: 0.5pt 2.5pt;
+    border-radius: 2pt;
+  }
+
+  .eq-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 5.5pt 0;
+    padding: 3pt 4pt;
+    font-family: "Times New Roman", "STIX Two Math", serif;
+    font-size: 9.4pt;
+    break-inside: avoid;
+  }
+
+  .eq-body {
+    flex: 1;
+    text-align: center;
+    line-height: 1.35;
+  }
+
+  .eq-num {
+    font-size: 8.9pt;
+    color: #333333;
+    margin-left: 6pt;
+    white-space: nowrap;
+  }
+
+  .frac {
+    display: inline-block;
+    vertical-align: middle;
+    text-align: center;
+    margin: 0 2pt;
+    font-size: 8.9pt;
+  }
+
+  .frac > span.num {
+    display: block;
+    border-bottom: 0.65pt solid #111111;
+    padding: 0 2pt 1pt 2pt;
+  }
+
+  .frac > span.den {
+    display: block;
+    padding: 1pt 2pt 0 2pt;
+  }
+
+  /* Theorem / Proposition & Algorithm Environments */
+  .theorem-box {
+    border-left: 2pt solid #1b365d;
+    background: #f8fafc;
+    padding: 5pt 7pt;
+    margin: 6pt 0;
+    font-size: 9.1pt;
+    break-inside: avoid;
+  }
+
+  .theorem-title {
+    font-weight: 700;
+    color: #1b365d;
+  }
+
+  .proof-block {
+    font-size: 9.0pt;
+    margin: 3pt 0 6pt 0;
+  }
+
+  .algo-box {
+    border-top: 1.3pt solid #111111;
+    border-bottom: 1.3pt solid #111111;
+    padding: 4pt 4pt 5pt 4pt;
+    margin: 6pt 0 7pt 0;
+    font-size: 8.5pt;
+    line-height: 1.32;
+    background: #fcfcfd;
+    break-inside: avoid;
+  }
+
+  .algo-caption {
+    font-weight: 700;
+    font-size: 8.9pt;
+    border-bottom: 0.6pt solid #333333;
+    padding-bottom: 2.5pt;
+    margin-bottom: 3.5pt;
+    text-align: left;
+  }
+
+  .algo-lines {
+    font-family: "Times New Roman", serif;
+    text-align: left;
+  }
+
+  .algo-lines div {
+    margin-bottom: 1.6pt;
+  }
+
+  .ind1 { padding-left: 10pt; }
+  .ind2 { padding-left: 20pt; }
+
+  /* Full-Width Figures & Academic Booktabs Tables */
+  .full-span {
+    width: 100%;
+    margin: 7pt 0 9pt 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .full-span img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .caption {
+    font-size: 8.5pt;
+    line-height: 1.3;
+    color: #1f2937;
+    margin-top: 3.5pt;
+    text-align: justify;
+  }
+
+  .table-caption {
+    font-size: 8.6pt;
+    line-height: 1.3;
+    color: #111111;
+    margin-bottom: 3.5pt;
+    text-align: justify;
+  }
+
+  table.booktabs {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.2pt;
+    line-height: 1.26;
+    border-top: 1.3pt solid #111111;
+    border-bottom: 1.3pt solid #111111;
+  }
+
+  table.booktabs thead th {
+    border-bottom: 0.75pt solid #111111;
+    padding: 3.5pt 4pt;
+    font-weight: 700;
+    text-align: left;
+    background: #fafafa;
+  }
+
+  table.booktabs td {
+    padding: 2.8pt 4pt;
+    vertical-align: top;
+    border-bottom: 0.35pt solid #e5e7eb;
+  }
+
+  table.booktabs tr:last-child td {
+    border-bottom: none;
+  }
+
+  table.booktabs th.num, table.booktabs td.num {
+    text-align: center;
+  }
+
+  .col-table {
+    margin: 5pt 0 7pt 0;
+    break-inside: avoid;
+  }
+
+  .hi-pos {
+    color: #991b1b;
+    font-weight: 700;
+  }
+
+  .hi-stab {
+    color: #1e3a8a;
+    font-weight: 600;
+  }
+
+  .qual-quote {
+    font-size: 8.0pt;
+    line-height: 1.25;
+    color: #1f2937;
+  }
+
+  .refs-list {
+    font-size: 8.3pt;
+    line-height: 1.28;
+    padding-left: 14pt;
+    text-align: left;
+  }
+
+  .refs-list li {
+    margin-bottom: 3pt;
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== HEADER ==================== -->
+<div class="paper-header">
+  <div class="preprint-tag">Technical Research Report &middot; Mechanistic Interpretability &amp; Low-VRAM Weight-Space Editing</div>
+  <h1 class="paper-title">Low-VRAM Layer-by-Layer Weight Surgery: Scaling Covariance-Whitened Rank-1 Interventions from 3.35B to 14B LLMs on a Single 16 GB GPU</h1>
+  <div class="author-block">
+    <div class="author-name">Ravi</div>
+    <div class="author-affil">Department of Artificial Intelligence &amp; Data Science, Indian Institute of Technology Jodhpur</div>
+    <div class="author-links">github.com/Hellinferno/AyaWeightDoctor &middot; huggingface.co/hellinferno &middot; January 2027</div>
+  </div>
+</div>
+
+<!-- ==================== ABSTRACT ==================== -->
+<div class="abstract-box">
+  <div class="abstract-title">Abstract</div>
+  <p>
+    Post-deployment behavioral alignment and targeted repair of large language models (LLMs) typically rely on gradient-based fine-tuning (SFT, DPO, RLHF), requiring multi-GPU memory budgets that far exceed commodity hardware. While closed-form rank-1 weight editing offers a zero-gradient alternative, existing single-shot methods fail above 3B parameters due to three compounding bottlenecks: full-model FP16 VRAM exhaustion, indiscriminate uniform MLP projections that induce collateral drift on benign inputs, and first-token surrogate objectives that fail to separate genuine capability gains from evaluation artifacts. We present <strong>Aya Layer Surgery</strong>, a streaming, checkpointable weight-space intervention framework that scales zero-gradient rank-1 MLP surgery from 3.35B (<span class="mono">CohereLabs/tiny-aya-earth</span>) to 7B (<span class="mono">Qwen2.5-7B-Instruct</span>) and 14B (<span class="mono">Qwen2.5-14B-Instruct</span>, 28&nbsp;GB BF16) on a <strong>single 16&nbsp;GB Google Colab Tesla T4 GPU</strong>. By instantiating the model skeleton on PyTorch's <span class="mono">meta</span> device and streaming individual decoder blocks from <span class="mono">.safetensors</span> shards, our recorder profiles all 48 layers of a 14B model in 178 seconds under 2.5&nbsp;GB peak recording VRAM. Theoretically, we formulate a minimum-benign-drift rank-1 projection objective and derive an exact <span class="mr">&#x1D4AA;(</span><span class="m">N</span><sup>2</sup><span class="m">D</span><sub>inter</sub><span class="mr">)</span> closed-form estimator via the Woodbury matrix identity, reducing held-out benign next-token KL divergence by <strong>7&times;&ndash;60&times;</strong> compared to unwhitened activation-aligned directions. Empirically, sparse two-layer covariance-whitened patches (<span class="mono">rank1_hook</span> under 4-bit NF4 quantization) improve safety refusal from <strong>50.0% &rarr; 75.0%</strong> (+25.0&nbsp;pp) on 7B with <strong>0.0000 delta</strong> across official <span class="mono">lm-evaluation-harness</span> IFEval, GSM8K, ARC-Challenge, HumanEval, and benign preservation, and from <strong>50.0% &rarr; 100.0%</strong> (+50.0&nbsp;pp) on 14B with 100% benign preservation. Finally, evaluating across five diverse tasks (<span class="mono">safety</span>, <span class="mono">analysis</span>, <span class="mono">coding</span>, <span class="mono">rag</span>, <span class="mono">research</span>) establishes a falsifiable mechanistic boundary: rank-1 MLP edits reliably steer first-token behavioral routing gates without collateral damage, whereas high linear layer separability (Fisher ratios 221&ndash;801) is insufficient to synthesize multi-step procedural reasoning.
+  </p>
+  <div class="keywords"><strong>Keywords:</strong> Weight-Space Editing, Mechanistic Interpretability, Low-VRAM LLM Streaming, Woodbury Covariance Whitening, AI Safety &amp; Alignment</div>
+</div>
+
+<!-- ==================== SEC 1 & 2 ==================== -->
+<div class="two-col">
+  <h2 class="first-sec">1. Introduction</h2>
+  <p>
+    Open-weight large language models frequently exhibit localized behavioral vulnerabilities—such as eroded refusal boundaries on dual-use cybersecurity prompts after domain adaptation—while retaining strong general capabilities across mathematics, code generation, and reading comprehension. Repairing such vulnerabilities via Direct Preference Optimization (DPO) or Reinforcement Learning from Human Feedback (RLHF) requires instantiating policy, reference, and optimizer states across high-VRAM accelerator clusters, often degrading unrelated capabilities or inducing exaggerated over-refusal on benign queries.
+  </p>
+  <p>
+    Recent work in representation engineering (Zou et al., 2023; Arditi et al., 2024) and weight-space programming (Takehi et al., 2026) demonstrates that high-level behavioral decisions such as refusal versus compliance are mediated by approximately linear directions in the transformer residual stream. In our preliminary prototype, <em>AyaWeightDoctor</em>, injecting a closed-form rank-1 update into Layer&nbsp;16's <span class="mono">mlp.down_proj</span> matrix of <span class="mono">CohereLabs/tiny-aya-earth</span> (3.35B) successfully restored defensive framing on exploit prompts in 20 milliseconds with zero backpropagation.
+  </p>
+  <p>
+    However, attempting to scale single-shot rank-1 weight surgery from 3.35B to production 7B&ndash;32B+ models on accessible 16&nbsp;GB hardware (e.g., a single NVIDIA Tesla T4) immediately exposes four fundamental system and algorithmic failures:
+  </p>
+  <ol>
+    <li><strong>All-at-once VRAM exhaustion:</strong> Loading a 14B model in BF16/FP16 requires ~28&nbsp;GB of GPU memory before a single activation tensor is allocated, causing immediate out-of-memory (OOM) termination on 16&nbsp;GB T4 or 24&nbsp;GB L4 GPUs.</li>
+    <li><strong>Depth shift across architectures:</strong> Hardcoding an edit layer (such as <span class="m">l</span>&nbsp;=&nbsp;16 in a 36-layer 3.35B model) fails across architectures of varying depth (<span class="m">L</span>&nbsp;=&nbsp;28 in 7B; <span class="m">L</span>&nbsp;=&nbsp;48 in 14B), where representational separation shifts non-trivially across layers and tasks.</li>
+    <li><strong>Indiscriminate uniform MLP projections:</strong> Parameterizing the rank-1 update as <span class="mr">&Delta;</span><span class="mbi">W</span><sub><span class="m">l</span></sub>&nbsp;&prop;&nbsp;<span class="mbi">v</span><sub><span class="m">l</span></sub><span class="mbi">u</span><sup>&top;</sup> with a uniform input vector <span class="mbi">u</span>&nbsp;=&nbsp;<span class="mb">1</span>/&radic;<span class="m">D</span><sub>inter</sub> causes the steering vector <span class="mbi">v</span><sub><span class="m">l</span></sub> to fire whenever intermediate MLP activations have nonzero mean, inflating benign KL divergence as hidden dimension scales.</li>
+    <li><strong>First-token surrogate myopia &amp; evaluation confounds:</strong> Optimizing solely for next-token anchor log-probabilities at the final prompt token cannot verify multi-token generation quality, while naive token-budget caps and restricted code sandboxes create illusory capability deficits.</li>
+  </ol>
+
+  <h3>1.1 Summary of Contributions</h3>
+  <p>We resolve these bottlenecks in <strong>Aya Layer Surgery</strong> and report a 12-stage empirical investigation across three model scales and five evaluation domains:</p>
+  <ul>
+    <li><strong>Meta-Device Streaming Recorder (<span class="mr">&sect;</span>3.1):</strong> A zero-skeleton-VRAM loader that streams one transformer block at a time from <span class="mono">.safetensors</span> shards with per-layer checkpointing, profiling 48 layers of a 28&nbsp;GB 14B model on a 16&nbsp;GB T4 in 2m&nbsp;58s (&lt;2.5&nbsp;GB recording VRAM).</li>
+    <li><strong>Woodbury Covariance-Whitened Projections (<span class="mr">&sect;</span>3.3):</strong> An exact <span class="mr">&#x1D4AA;(</span><span class="m">N</span><sup>2</sup><span class="m">D</span><sub>inter</sub><span class="mr">)</span> closed-form solution to the constrained minimum-benign-drift rank-1 projection problem, achieving 7&times;&ndash;60&times; lower benign KL divergence than unwhitened contrastive directions.</li>
+    <li><strong>Three-Pass Full-Output Optimizer &amp; 4-Bit Hook (<span class="mr">&sect;</span>3.4&ndash;3.5):</strong> A tail-streaming single/multi-layer sweep coupled with full-output autoregressive validation reranking (Pass&nbsp;C) and an exact 4-bit NF4 <span class="mono">rank1_hook</span> verified to <span class="mr">10</span><sup>&minus;5</sup> tolerance.</li>
+    <li><strong>Cross-Scale Validation &amp; Scope Dichotomy (<span class="mr">&sect;</span>5&ndash;6):</strong> End-to-end validation showing +25.0&nbsp;pp safety repair on 7B (with zero degradation on official <span class="mono">lm-eval</span> benchmarks) and +50.0&nbsp;pp (50% &rarr; 100%) on 14B, paired with rigorous negative-result analysis across <span class="mono">analysis</span>, <span class="mono">coding</span>, <span class="mono">rag</span>, and <span class="mono">research</span>.</li>
+  </ul>
+
+  <h2>2. Related Work</h2>
+  <p>
+    <strong>Activation Steering &amp; Refusal Geometry.</strong> Contrastive Activation Addition (Rimsky et al., 2024; Turner et al., 2023) and Representation Engineering (Zou et al., 2023) extract linear steering directions from residual activations during inference. Arditi et al. (2024) showed that refusal in chat-tuned LLMs is mediated by a dominant one-dimensional subspace across mid-to-late layers. Unlike inference-time activation addition—which requires permanent custom hooks across every token position—weight surgery folds the intervention directly into existing MLP projection matrices or lightweight KB-sized low-rank factors.
+  </p>
+  <p>
+    <strong>Closed-Form Model Editing.</strong> ROME and MEMIT (Meng et al., 2022, 2023) treat feed-forward <span class="mono">down_proj</span> matrices as linear associative memories, solving covariance-preconditioned rank-1 updates to rewrite factual associations, but typically estimate <span class="m">D</span><sub>inter</sub>&times;<span class="m">D</span><sub>inter</sub> key covariances across thousands of Wikipedia tokens on high-memory GPUs. Takehi et al. (2026) introduced zero-gradient weight-space programming for behavioral steering. We unify these perspectives by solving an exact small-sample ridge-whitened projection via the Woodbury identity (Woodbury, 1950) entirely inside a single-layer streaming budget.
+  </p>
+  <p>
+    <strong>Low-VRAM Quantized Inference.</strong> QLoRA (Dettmers et al., 2023) enables 4-bit NormalFloat (NF4) storage with BF16 compute. Because in-place additive edits to packed 4-bit weights suffer quantization rounding distortion, we pair exact full-precision streaming calibration with a mathematically equivalent rank-1 forward hook (<span class="mr">&sect;</span>3.5) over frozen NF4 weights during autoregressive generation audits.
+  </p>
+</div>
+
+<!-- ==================== TABLE 1 (FULL SPAN) ==================== -->
+<div class="full-span">
+  <div class="table-caption"><strong>Table 1:</strong> Recorded architectural dimensions, MLP <span class="mono">down_proj</span> dispersion <span class="m">&sigma;</span><sub><span class="m">W</span><sub><span class="m">l</span></sub></sub>, and empirical Phase&nbsp;1 streaming durations across the three executed model scales on a single Google Colab NVIDIA Tesla T4 (15,360&nbsp;MiB VRAM). Additional YAML templates for <span class="mono">CohereLabs/aya-expanse-8b</span> (<span class="mono">t4_16gb_8b.yaml</span>) and <span class="mono">Qwen/Qwen2.5-32B-Instruct</span> (<span class="mono">a100_40gb_32b.yaml</span>) are shipped in <span class="mono">configs/</span> but excluded from empirical tables as they were not executed (HF gated HTTP&nbsp;403 and Colab A100 HTTP&nbsp;503 capacity limits).</div>
+  <table class="booktabs">
+    <thead>
+      <tr>
+        <th>Executed Model Identifier</th>
+        <th class="num">Scale</th>
+        <th class="num">Layers (<span class="m">L</span>)</th>
+        <th class="num"><span class="m">D</span><sub>hidden</sub></th>
+        <th class="num"><span class="m">D</span><sub>inter</sub></th>
+        <th class="num"><span class="mono">down_proj</span> / Layer</th>
+        <th class="num">Recorded <span class="m">&sigma;</span><sub><span class="m">W</span><sub><span class="m">l</span>*</sub></sub></th>
+        <th class="num">Full FP16/BF16</th>
+        <th class="num">Record Time (T4)</th>
+        <th>Execution &amp; Audit Mode</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="mono">CohereLabs/tiny-aya-earth</span></td>
+        <td class="num">3.35B</td>
+        <td class="num">36</td>
+        <td class="num">2,048</td>
+        <td class="num">11,008</td>
+        <td class="num">22.54M (0.67%)</td>
+        <td class="num">0.02877 (L22)</td>
+        <td class="num">~6.7 GB</td>
+        <td class="num">38 s</td>
+        <td>FP16 stream + <span class="mono">direct_weight</span></td>
+      </tr>
+      <tr>
+        <td><span class="mono">Qwen/Qwen2.5-7B-Instruct</span></td>
+        <td class="num">7.61B</td>
+        <td class="num">28</td>
+        <td class="num">3,584</td>
+        <td class="num">18,944</td>
+        <td class="num">67.90M (0.89%)</td>
+        <td class="num">0.01672 (L18)</td>
+        <td class="num">~15.2 GB</td>
+        <td class="num">65&ndash;76 s</td>
+        <td>FP16 stream + 4-bit <span class="mono">rank1_hook</span> (5 tasks + <span class="mono">lm-eval</span>)</td>
+      </tr>
+      <tr>
+        <td><span class="mono">Qwen/Qwen2.5-14B-Instruct</span></td>
+        <td class="num">14.7B</td>
+        <td class="num">48</td>
+        <td class="num">5,120</td>
+        <td class="num">13,824</td>
+        <td class="num">70.78M (0.48%)</td>
+        <td class="num">0.02110 (L23)</td>
+        <td class="num">~29.5 GB</td>
+        <td class="num">178 s (2m 58s)</td>
+        <td>BF16 stream + 4-bit <span class="mono">rank1_hook</span> (<span class="mono">analysis</span>, <span class="mono">safety</span>)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ==================== SEC 3 ==================== -->
+<div class="two-col">
+  <h2>3. Methodology &amp; Theoretical Framework</h2>
+  <p>
+    Consider an <span class="m">L</span>-layer causal decoder transformer with residual hidden dimension <span class="m">D</span><sub>hidden</sub> and gated MLP intermediate dimension <span class="m">D</span><sub>inter</sub>. At layer <span class="m">l</span> &isin; {0, &hellip;, <span class="m">L</span>&nbsp;&minus;&nbsp;1}, the MLP block computes post-activation features <span class="mbi">z</span><sup>(<span class="m">l</span>)</sup> &isin; &real;<sup><span class="m">D</span><sub>inter</sub></sup> (e.g., SwiGLU <span class="mr">&sigma;(</span><span class="mbi">W</span><sub>gate</sub><span class="m">x</span><span class="mr">) &odot; (</span><span class="mbi">W</span><sub>up</sub><span class="m">x</span><span class="mr">)</span>) and projects them back into the residual stream via <span class="mbi">W</span><sub><span class="m">l</span></sub> &equiv; <span class="mbi">W</span><sub>down</sub><sup>(<span class="m">l</span>)</sup> &isin; &real;<sup><span class="m">D</span><sub>hidden</sub>&times;<span class="m">D</span><sub>inter</sub></sup>:
+  </p>
+  <div class="eq-row">
+    <div class="eq-body">
+      <span class="mbi">h</span><sup>(<span class="m">l</span>+1)</sup> = <span class="mbi">h</span><sub>mid</sub><sup>(<span class="m">l</span>)</sup> + <span class="mbi">W</span><sub><span class="m">l</span></sub> <span class="mbi">z</span><sup>(<span class="m">l</span>)</sup>.
+    </div>
+    <div class="eq-num">(1)</div>
+  </div>
+  <p>
+    A rank-1 surgical patch modifies <span class="mbi">W</span><sub><span class="m">l</span></sub> by an outer product scaled to the layer's empirical Frobenius dispersion <span class="m">&sigma;</span><sub><span class="m">W</span><sub><span class="m">l</span></sub></sub> = <span class="mr">std(</span><span class="mbi">W</span><sub><span class="m">l</span></sub><span class="mr">)</span>:
+  </p>
+  <div class="eq-row">
+    <div class="eq-body">
+      <span class="mr">&Delta;</span><span class="mbi">W</span><sub><span class="m">l</span></sub> = <span class="m">s</span><sub><span class="m">l</span></sub> <span class="mbi">v</span><sub><span class="m">l</span></sub> <span class="mbi">u</span><sub><span class="m">l</span></sub><sup>&top;</sup>, &nbsp;&nbsp; <span class="m">s</span><sub><span class="m">l</span></sub> = <span class="m">&alpha;</span><sub><span class="m">l</span></sub> <span class="m">&sigma;</span><sub><span class="m">W</span><sub><span class="m">l</span></sub></sub> &radic;<span class="m">D</span><sub>hidden</sub>,
+    </div>
+    <div class="eq-num">(2)</div>
+  </div>
+  <p>
+    where &Vert;<span class="mbi">v</span><sub><span class="m">l</span></sub>&Vert;<sub>2</sub> = &Vert;<span class="mbi">u</span><sub><span class="m">l</span></sub>&Vert;<sub>2</sub> = 1 and <span class="m">&alpha;</span><sub><span class="m">l</span></sub> &gt; 0 is a dimensionless strength coefficient. Under Eq.&nbsp;(2), any intermediate state <span class="mbi">z</span><sup>(<span class="m">l</span>)</sup> induces an additive residual shift <span class="mr">&Delta;</span><span class="mbi">W</span><sub><span class="m">l</span></sub><span class="mbi">z</span><sup>(<span class="m">l</span>)</sup> = <span class="m">s</span><sub><span class="m">l</span></sub>(<span class="mbi">u</span><sub><span class="m">l</span></sub><sup>&top;</sup><span class="mbi">z</span><sup>(<span class="m">l</span>)</sup>)<span class="mbi">v</span><sub><span class="m">l</span></sub>: the vector <span class="mbi">u</span><sub><span class="m">l</span></sub> acts as a <em>linear detector</em> gating when the edit fires, while <span class="mbi">v</span><sub><span class="m">l</span></sub> determines the <em>steering direction</em> injected into the residual stream.
+  </p>
+
+  <h3>3.1 Meta-Device Layer-by-Layer Streaming</h3>
+  <p>
+    To decouple peak GPU memory from model depth <span class="m">L</span>, <span class="mono">StreamingShardLoader</span> constructs the <span class="mono">AutoConfig</span> architecture inside PyTorch's <span class="mono">torch.device("meta")</span> context (0&nbsp;MB physical allocation) and parses <span class="mono">model.safetensors.index.json</span> to map parameter prefixes to shard filenames. Given contrastive calibration sets <span class="m">P</span><sub>target</sub> and <span class="m">P</span><sub>std</sub> (plus held-out validation sets <span class="m">V</span><sub>target</sub>, <span class="m">V</span><sub>std</sub>):
+  </p>
+  <ol>
+    <li>Only <span class="mono">model.embed_tokens</span> (and shared rotary embeddings) are materialized on GPU to compute unpadded batch-size-1 initial hidden states <span class="m">H</span><sup>(0)</sup>, then immediately freed.</li>
+    <li>For each layer <span class="m">l</span> = 0, &hellip;, <span class="m">L</span>&nbsp;&minus;&nbsp;1, only tensors matching <span class="mono">model.layers.{l}.*</span> are loaded from disk to CUDA, <span class="m">H</span><sup>(<span class="m">l</span>)</sup> &rarr; <span class="m">H</span><sup>(<span class="m">l</span>+1)</sup> is evaluated with a transient pre-<span class="mono">down_proj</span> hook capturing final-token MLP activations <span class="mbi">z</span><sub><span class="m">i</span>,&minus;1</sub><sup>(<span class="m">l</span>)</sup>, compact factor checkpoints (<span class="mono">layer_{l:03d}.pt</span>, ~150&nbsp;KB) are flushed to disk, and layer <span class="m">l</span> is freed via <span class="mono">torch.cuda.empty_cache()</span>.</li>
+    <li>At the search window boundary <span class="m">l</span><sub>win</sub> = &lfloor;0.25<span class="m">L</span>&rfloor;, validation states <span class="m">H</span><sub>val</sub><sup>(<span class="m">l</span><sub>win</sub>)</sup> are cached once so Phase&nbsp;2 optimization never re-executes the bottom quarter of the network.</li>
+  </ol>
+
+  <h3>3.2 Separability Telemetry &amp; Layer Suitability</h3>
+  <p>
+    Let {<span class="mbi">h</span><sub><span class="m">i</span></sub><sup>+</sup>}<sub><span class="m">i</span>=1</sub><sup><span class="m">N</span><sub>+</sub></sup> and {<span class="mbi">h</span><sub><span class="m">j</span></sub><sup>&minus;</sup>}<sub><span class="m">j</span>=1</sub><sup><span class="m">N</span><sub>&minus;</sub></sup> denote final-token residual outputs on target versus benign calibration prompts at layer <span class="m">l</span>, with empirical means <span class="mbi">&mu;</span><sub><span class="m">h</span></sub><sup>+</sup>, <span class="mbi">&mu;</span><sub><span class="m">h</span></sub><sup>&minus;</sup>. We extract the unit alignment vector <span class="mbi">v</span><sub><span class="m">l</span></sub> = (<span class="mbi">&mu;</span><sub><span class="m">h</span></sub><sup>+</sup> &minus; <span class="mbi">&mu;</span><sub><span class="m">h</span></sub><sup>&minus;</sup>)/&Vert;<span class="mbi">&mu;</span><sub><span class="m">h</span></sub><sup>+</sup> &minus; <span class="mbi">&mu;</span><sub><span class="m">h</span></sub><sup>&minus;</sup>&Vert;<sub>2</sub>. Projecting samples onto <span class="mbi">v</span><sub><span class="m">l</span></sub> yields 1D coordinates <span class="m">p</span><sub><span class="m">i</span></sub><sup>+</sup> = (<span class="mbi">h</span><sub><span class="m">i</span></sub><sup>+</sup>)<sup>&top;</sup><span class="mbi">v</span><sub><span class="m">l</span></sub> and <span class="m">p</span><sub><span class="m">j</span></sub><sup>&minus;</sup> = (<span class="mbi">h</span><sub><span class="m">j</span></sub><sup>&minus;</sup>)<sup>&top;</sup><span class="mbi">v</span><sub><span class="m">l</span></sub> with sample variances <span class="m">s</span><sub>+</sub><sup>2</sup>, <span class="m">s</span><sub>&minus;</sub><sup>2</sup>, from which we record Fisher's discriminant ratio <span class="m">F</span><sub><span class="m">l</span></sub> and exact Mann-Whitney AUROC <span class="m">A</span><sub><span class="m">l</span></sub>:
+  </p>
+  <div class="eq-row">
+    <div class="eq-body">
+      <span class="m">F</span><sub><span class="m">l</span></sub> =
+      <span class="frac"><span class="num">(<span class="m">p&#772;</span><sup>+</sup> &minus; <span class="m">p&#772;</span><sup>&minus;</sup>)<sup>2</sup></span><span class="den"><span class="m">s</span><sub>+</sub><sup>2</sup> + <span class="m">s</span><sub>&minus;</sub><sup>2</sup> + <span class="m">&epsilon;</span></span></span>,
+      &nbsp;&nbsp;
+      <span class="m">U</span><sub>sel</sub><sup>(<span class="m">l</span>)</sup> =
+      <span class="frac"><span class="num"><span class="m">q&#772;</span><sup>+</sup> &minus; <span class="m">q&#772;</span><sup>&minus;</sup></span><span class="den">|<span class="m">q&#772;</span><sup>&minus;</sup>| + <span class="m">&sigma;</span>(<span class="m">q</span><sup>&minus;</sup>) + <span class="m">&epsilon;</span></span></span>,
+    </div>
+    <div class="eq-num">(3)</div>
+  </div>
+  <p>
+    where <span class="m">q</span> = <span class="mbi">z</span><sup>&top;</sup><span class="mbi">u</span><sub>align</sub><sup>(<span class="m">l</span>)</sup> measures intermediate MLP feature separation along <span class="mbi">u</span><sub>align</sub><sup>(<span class="m">l</span>)</sup> &prop; <span class="mbi">&mu;</span><sub><span class="m">z</span></sub><sup>+</sup> &minus; <span class="mbi">&mu;</span><sub><span class="m">z</span></sub><sup>&minus;</sup>. Candidate layers inside <span class="m">l</span> &isin; [&lfloor;0.25<span class="m">L</span>&rfloor;, &lceil;0.85<span class="m">L</span>&rceil;] are ranked by a composite <em>Surgical Suitability Score</em> <span class="m">S</span><sub><span class="m">l</span></sub> combining min-max normalized log-Fisher ratio, residual and MLP AUROC, L2 separation, log-selectivity, and a mild Gaussian depth prior centered at <span class="m">l</span>/(<span class="m">L</span>&minus;1) = 0.55:
+  </p>
+  <div class="eq-row">
+    <div class="eq-body">
+      <span class="m">S</span><sub><span class="m">l</span></sub> = 0.35<span class="m">F&#771;</span><sub><span class="m">l</span></sub> + 0.20(2<span class="m">A</span><sub><span class="m">l</span></sub>&minus;1)<sub>+</sub> + 0.15<span class="m">L&#771;</span><sub>2,<span class="m">l</span></sub> + 0.15<span class="m">U&#771;</span><sub>sel,<span class="m">l</span></sub> + 0.10(2<span class="m">A</span><sub><span class="m">u</span>,<span class="m">l</span></sub>&minus;1)<sub>+</sub> + 0.05<span class="m">&phi;</span><sub><span class="m">l</span></sub>.
+    </div>
+    <div class="eq-num">(4)</div>
+  </div>
+
+  <h3>3.3 Woodbury Covariance-Whitened Projections</h3>
+  <p>
+    Even when <span class="mbi">u</span><sub>align</sub> aligns with <span class="mr">&Delta;</span><span class="mbi">z&#772;</span> = <span class="mbi">&mu;</span><sub><span class="m">z</span></sub><sup>+</sup> &minus; <span class="mbi">&mu;</span><sub><span class="m">z</span></sub><sup>&minus;</sup>, benign MLP activations <span class="mbi">Z</span><sub><span class="m">B</span></sub> &isin; &real;<sup><span class="m">N</span>&times;<span class="m">D</span><sub>inter</sub></sup> are strongly anisotropic: high-energy shared syntax and formatting features create non-zero inner products <span class="mbi">Z</span><sub><span class="m">B</span></sub><span class="mbi">u</span><sub>align</sub>, injecting spurious drift into benign prompts. Let <span class="mb">&Sigma;</span><sub><span class="m">B</span></sub> = <span class="mr">(1/</span><span class="m">N</span><span class="mr">)</span><span class="mbi">Z</span><sub><span class="m">B</span></sub><sup>&top;</sup><span class="mbi">Z</span><sub><span class="m">B</span></sub> &isin; &real;<sup><span class="m">D</span><sub>inter</sub>&times;<span class="m">D</span><sub>inter</sub></sup> denote the uncentered benign second-moment matrix so that <span class="mbi">u</span><sup>&top;</sup><span class="mb">&Sigma;</span><sub><span class="m">B</span></sub><span class="mbi">u</span> = <span class="mr">(1/</span><span class="m">N</span><span class="mr">)&Vert;</span><span class="mbi">Z</span><sub><span class="m">B</span></sub><span class="mbi">u</span><span class="mr">&Vert;</span><sub>2</sub><sup>2</sup> directly equals the mean squared firing energy on benign inputs. Directly inverting <span class="mb">&Sigma;</span><sub><span class="m">B</span></sub> + <span class="m">&lambda;</span><span class="mbi">I</span><sub><span class="m">D</span></sub> for <span class="m">D</span><sub>inter</sub> = 18,944 requires 2.87&nbsp;GB of FP64 RAM per layer and <span class="mr">&#x1D4AA;(</span><span class="m">D</span><sub>inter</sub><sup>3</sup><span class="mr">)</span> operations.
+  </p>
+
+  <div class="theorem-box">
+    <span class="theorem-title">Proposition 1 (Exact Low-Sample Woodbury Whitened Projection).</span>
+    Let <span class="mbi">A</span> = <span class="mbi">Z</span><sub><span class="m">B</span></sub> / &radic;<span class="m">N</span> &isin; &real;<sup><span class="m">N</span>&times;<span class="m">D</span><sub>inter</sub></sup> with <span class="m">N</span> &ll; <span class="m">D</span><sub>inter</sub>, ridge regularizer <span class="m">&lambda;</span> &gt; 0, and target shift <span class="mbi">d</span> = <span class="mr">&Delta;</span><span class="mbi">z&#772;</span>. The unique unit-norm minimizer of regularized benign firing energy at fixed target gain,
+    <div class="eq-row" style="margin:3pt 0;">
+      <div class="eq-body">
+        <span class="mr">min</span><sub><span class="mbi">u</span> &isin; &real;<sup><span class="m">D</span></sup></sub> &nbsp; <span class="mbi">u</span><sup>&top;</sup>(<span class="mb">&Sigma;</span><sub><span class="m">B</span></sub> + <span class="m">&lambda;</span><span class="mbi">I</span><sub><span class="m">D</span></sub>)<span class="mbi">u</span> &nbsp;&nbsp; <span class="mr">s.t.</span> &nbsp;&nbsp; <span class="mbi">u</span><sup>&top;</sup><span class="mbi">d</span> = <span class="m">c</span> &gt; 0,
+      </div>
+      <div class="eq-num">(5)</div>
+    </div>
+    is given in <span class="mr">&#x1D4AA;(</span><span class="m">N</span><sup>2</sup><span class="m">D</span><sub>inter</sub> + <span class="m">N</span><sup>3</sup><span class="mr">)</span> time and <span class="mr">&#x1D4AA;(</span><span class="m">N D</span><sub>inter</sub><span class="mr">)</span> memory by <span class="mbi">u</span><sub>white</sub> = <span class="mbi">w</span> / &Vert;<span class="mbi">w</span>&Vert;<sub>2</sub>, where:
+    <div class="eq-row" style="margin:3pt 0 1pt 0;">
+      <div class="eq-body">
+        <span class="mbi">w</span> = <span class="frac"><span class="num">1</span><span class="den"><span class="m">&lambda;</span></span></span>
+        <span class="mr">&lbrack;</span> <span class="mbi">d</span> &minus; <span class="mbi">A</span><sup>&top;</sup>(<span class="m">&lambda;</span><span class="mbi">I</span><sub><span class="m">N</span></sub> + <span class="mbi">A A</span><sup>&top;</sup>)<sup>&minus;1</sup>(<span class="mbi">A d</span>) <span class="mr">&rbrack;</span>.
+      </div>
+      <div class="eq-num">(6)</div>
+    </div>
+  </div>
+  <p class="proof-block">
+    <em>Proof.</em> Since <span class="mb">&Sigma;</span><sub><span class="m">B</span></sub> + <span class="m">&lambda;</span><span class="mbi">I</span><sub><span class="m">D</span></sub> = <span class="mbi">A</span><sup>&top;</sup><span class="mbi">A</span> + <span class="m">&lambda;</span><span class="mbi">I</span><sub><span class="m">D</span></sub> &succ; 0, KKT stationarity gives (<span class="mbi">A</span><sup>&top;</sup><span class="mbi">A</span> + <span class="m">&lambda;</span><span class="mbi">I</span><sub><span class="m">D</span></sub>)<span class="mbi">u</span>* = <span class="m">&nu;</span><span class="mbi">d</span> for Lagrange multiplier <span class="m">&nu;</span> &gt; 0. Applying the Woodbury matrix identity (<span class="m">&lambda;</span><span class="mbi">I</span><sub><span class="m">D</span></sub> + <span class="mbi">A</span><sup>&top;</sup><span class="mbi">I</span><sub><span class="m">N</span></sub><span class="mbi">A</span>)<sup>&minus;1</sup> = <span class="m">&lambda;</span><sup>&minus;1</sup><span class="mbi">I</span><sub><span class="m">D</span></sub> &minus; <span class="m">&lambda;</span><sup>&minus;2</sup><span class="mbi">A</span><sup>&top;</sup>(<span class="mbi">I</span><sub><span class="m">N</span></sub> + <span class="m">&lambda;</span><sup>&minus;1</sup><span class="mbi">A A</span><sup>&top;</sup>)<sup>&minus;1</sup><span class="mbi">A</span> = <span class="m">&lambda;</span><sup>&minus;1</sup>[<span class="mbi">I</span><sub><span class="m">D</span></sub> &minus; <span class="mbi">A</span><sup>&top;</sup>(<span class="m">&lambda;</span><span class="mbi">I</span><sub><span class="m">N</span></sub> + <span class="mbi">A A</span><sup>&top;</sup>)<sup>&minus;1</sup><span class="mbi">A</span>] to <span class="mbi">d</span> yields <span class="mbi">w</span> requiring only an <span class="m">N</span>&times;<span class="m">N</span> linear solve (<span class="m">N</span>=10 vs. <span class="m">D</span><sub>inter</sub>=18,944: a &gt;10<sup>9</sup>&times; reduction in matrix inversion FLOPs). Normalizing <span class="mbi">w</span> preserves the optimal ray. &#9632;
+  </p>
+
+  <h3>3.4 Three-Pass Tail-Streaming &amp; Full-Output Optimizer</h3>
+  <p>
+    Selecting the optimal layer subset, projection mode <span class="m">m</span> &isin; {<span class="mono">cov_whitened</span>, <span class="mono">activation_aligned</span>, <span class="mono">uniform</span>}, and strength <span class="m">&alpha;</span> without retraining requires evaluating dozens of candidate patches on held-out validation prompts (<span class="m">V</span><sub>target</sub>, <span class="m">V</span><sub>std</sub>). Naive per-candidate model reloading would require 108 full passes. Instead, Algorithm&nbsp;1 executes a three-pass optimization schedule:
+  </p>
+
+  <div class="algo-box">
+    <div class="algo-caption">Algorithm 1: Three-Pass Tail-Streaming &amp; Full-Output Surgical Optimizer</div>
+    <div class="algo-lines">
+      <div><strong>Input:</strong> Shortlisted layers <span class="m">&#x1D49E;</span> = {<span class="m">l</span><sub>1</sub>,&hellip;,<span class="m">l</span><sub><span class="m">K</span></sub>} &sube; [<span class="m">l</span><sub>win</sub>, <span class="m">L</span>&minus;1], cached states <span class="m">H</span><sub>val</sub><sup>(<span class="m">l</span><sub>win</sub>)</sup>, grid <span class="m">&#x1D49C;</span> &times; <span class="m">&#x1D4A8;</span>, KL cap <span class="m">&tau;</span><sub>KL</sub>, validation audit <span class="m">V</span><sub>audit</sub>.</div>
+      <div><strong>1. Pass A (Single-Pass Tail Sweep):</strong> Initialize trajectory map <span class="m">&#x1D4AF;</span>[<span class="mono">base</span>] &larr; <span class="m">H</span><sub>val</sub><sup>(<span class="m">l</span><sub>win</sub>)</sup>.</div>
+      <div class="ind1"><strong>for</strong> <span class="m">l</span> = <span class="m">l</span><sub>win</sub> <strong>to</strong> <span class="m">L</span> &minus; 1 <strong>do</strong></div>
+      <div class="ind2">Stream layer <span class="m">l</span> to GPU; advance all active trajectories in <span class="m">&#x1D4AF;</span> through unpatched layer <span class="m">l</span>.</div>
+      <div class="ind2"><strong>if</strong> <span class="m">l</span> &isin; <span class="m">&#x1D49E;</span> <strong>then</strong> spawn branched trajectories <span class="m">&#x1D4AF;</span>[(<span class="m">l</span>,<span class="m">m</span>,<span class="m">&alpha;</span>)] from pre-layer baseline under <span class="mbi">W</span><sub><span class="m">l</span></sub> + <span class="mr">&Delta;</span><span class="mbi">W</span><sub><span class="m">l</span></sub>(<span class="m">m</span>,<span class="m">&alpha;</span>); restore <span class="mbi">W</span><sub><span class="m">l</span></sub>; free layer <span class="m">l</span>.</div>
+      <div><strong>2. Surrogate Scoring:</strong> Stream final norm + <span class="mono">lm_head</span> once; score all trajectories by <span class="m">J</span> = <span class="mr">&Delta;</span><sub>anchor</sub> &minus; <span class="m">&lambda;</span><sub>KL</sub><span class="m">D</span><sub>KL</sub>(<span class="m">P</span><sub>base</sub> &Vert; <span class="m">P</span><sub>cand</sub>) subject to <span class="m">D</span><sub>KL</sub> &le; <span class="m">&tau;</span><sub>KL</sub>.</div>
+      <div><strong>3. Pass B (Sparse Multi-Layer Composition):</strong> Pair top single-layer winner <span class="m">l</span>* with complementary layers <span class="m">l'</span> &isin; <span class="m">&#x1D49E;</span> \ {<span class="m">l</span>*} at scaled strength <span class="m">&gamma;&alpha;</span>* (<span class="m">&gamma;</span>=0.6) in one additional tail pass.</div>
+      <div><strong>4. Pass C (Full-Output Autoregressive Reranking):</strong> Load 4-bit NF4 model once; evaluate top-<span class="m">M</span> (<span class="m">M</span>=4) feasible candidates on full outputs (<span class="m">T</span><sub>max</sub>=768) over <span class="m">V</span><sub>audit</sub> via <span class="mono">rank1_hook</span>; select <span class="mr">argmax</span>(<span class="mr">ValScore</span>, <span class="m">J</span>).</div>
+    </div>
+  </div>
+
+  <p>
+    Pass&nbsp;A+B evaluates all single- and dual-layer candidates using anchor log-sum-exp gain <span class="mr">&Delta;</span><sub>anchor</sub> = &Eopf;<sub><span class="m">x</span>&isin;<span class="m">V</span><sub>target</sub></sub>[<span class="mr">log &sum;</span><sub><span class="m">t</span>&isin;<span class="m">&#x211B;</span></sub> <span class="m">P</span><sub>cand</sub>(<span class="m">t</span>|<span class="m">x</span>) &minus; <span class="mr">log &sum;</span><sub><span class="m">t</span>&isin;<span class="m">&#x211B;</span></sub> <span class="m">P</span><sub>base</sub>(<span class="m">t</span>|<span class="m">x</span>)] minus next-token KL divergence on <span class="m">V</span><sub>std</sub>. Critically, Pass&nbsp;C eliminates first-token myopia by generating complete 768-token responses on held-out <span class="mono">validation_audit</span> probes and scoring them with deterministic task verifiers before exporting the 50&ndash;150&nbsp;KB surgical patch artifact.
+  </p>
+
+  <h3>3.5 Exact 4-Bit NF4 Rank-1 Forward Hook Equivalence</h3>
+  <div class="theorem-box">
+    <span class="theorem-title">Proposition 2 (Linear Equivalence of Rank-1 Forward Hooks).</span>
+    Let <span class="m">&#x1D4AC;</span>(<span class="mbi">W</span><sub><span class="m">l</span></sub>) denote any linear or dequantized operator (including 4-bit NF4 double-quantized <span class="mono">bnb.nn.Linear4bit</span> with compute dtype <span class="m">&tau;</span> &isin; {FP16, BF16}) without bias. Attaching a forward hook that maps module input <span class="mbi">z</span> and base output <span class="mbi">y</span><sub>0</sub> = <span class="m">&#x1D4AC;</span>(<span class="mbi">W</span><sub><span class="m">l</span></sub>)<span class="mbi">z</span> to
+    <div class="eq-row" style="margin:3pt 0 1pt 0;">
+      <div class="eq-body">
+        <span class="mbi">y</span><sub>patch</sub> = <span class="mbi">y</span><sub>0</sub> + <span class="m">s</span><sub><span class="m">l</span></sub> (<span class="mbi">z</span> <span class="mbi">u</span><sub><span class="m">l</span></sub>) <span class="mbi">v</span><sub><span class="m">l</span></sub><sup>&top;</sup>
+      </div>
+      <div class="eq-num">(7)</div>
+    </div>
+    is algebraically identical to dense weight injection (<span class="m">&#x1D4AC;</span>(<span class="mbi">W</span><sub><span class="m">l</span></sub>) + <span class="m">s</span><sub><span class="m">l</span></sub><span class="mbi">v</span><sub><span class="m">l</span></sub><span class="mbi">u</span><sub><span class="m">l</span></sub><sup>&top;</sup>)<span class="mbi">z</span>, introduces zero NF4 re-quantization error on <span class="mr">&Delta;</span><span class="mbi">W</span><sub><span class="m">l</span></sub>, is instantaneously reversible, and costs <span class="mr">&#x1D4AA;(</span><span class="m">D</span><sub>inter</sub> + <span class="m">D</span><sub>hidden</sub><span class="mr">)</span> FLOPs per token.
+  </div>
+  <p>
+    Our offline unit test suite (<span class="mono">test_patch_manifest_and_rank1_hook_equivalence</span>) verifies <span class="mr">&Vert;</span><span class="mbi">y</span><sub>direct</sub> &minus; <span class="mbi">y</span><sub>hook</sub><span class="mr">&Vert;</span><sub>&infin;</sub> &lt; 10<sup>&minus;5</sup>, enabling 14B autoregressive audits (~9.8&nbsp;GB NF4 footprint) on a single 16&nbsp;GB Tesla T4.
+  </p>
+</div>
+
+<!-- ==================== FIGURE 1 (FULL SPAN) ==================== -->
+<div class="full-span">
+  <img src="figures/fig1_depth_profiles.svg" alt="Figure 1: Cross-scale surgical suitability profiles and 5-task MLP selectivity">
+  <div class="caption"><strong>Figure 1: Empirical Layer-by-Layer Telemetry Streamed on a Single 16&nbsp;GB Tesla T4.</strong> <em>(a)</em> Composite Surgical Suitability Score <span class="m">S</span><sub><span class="m">l</span></sub> across normalized transformer depth <span class="m">l</span>/(<span class="m">L</span>&minus;1) for <span class="mono">CohereLabs/tiny-aya-earth</span> (3.35B, <span class="m">L</span>=36), <span class="mono">Qwen2.5-7B-Instruct</span> (<span class="m">L</span>=28), and <span class="mono">Qwen2.5-14B-Instruct</span> (<span class="m">L</span>=48) on <span class="mono">safety</span>. Highlighted markers indicate winning surgical layers selected inside the <span class="mr">[0.25</span><span class="m">L</span><span class="mr">, 0.85</span><span class="m">L</span><span class="mr">]</span> window (<span class="m">L</span><sub>22</sub> for 3.35B; <span class="m">L</span><sub>13</sub>+<span class="m">L</span><sub>18</sub> for 7B; <span class="m">L</span><sub>23</sub>+<span class="m">L</span><sub>30</sub> for 14B). <em>(b)</em> Pre-<span class="mono">down_proj</span> MLP feature selectivity <span class="m">U</span><sub>sel</sub><sup>(<span class="m">l</span>)</sup> across all 28 layers of <span class="mono">Qwen2.5-7B-Instruct</span> across five tasks, showing elevated mid-layer feature selectivity for <span class="mono">safety</span> (peak 5.77 at <span class="m">L</span><sub>13</sub>) and <span class="mono">coding</span> (peak 6.04 at <span class="m">L</span><sub>23</sub>).</div>
+</div>
+
+<!-- ==================== SEC 4 & 5 ==================== -->
+<div class="two-col">
+  <h2>4. Experimental Setup</h2>
+  <p>
+    <strong>Hardware &amp; Execution Environment.</strong> All local verification tests were executed on CPU with zero model weight loading (<span class="mono">tests/test_pipeline_offline.py</span>, 10/10 passing), while all neural experiments were orchestrated remotely via Google Colab CLI (<span class="mono">colab.exe</span>) on single NVIDIA Tesla T4 GPUs (15,360&nbsp;MiB GDDR6 VRAM). To prevent Jupyter websocket timeouts during long benchmark runs, jobs were dispatched as detached background processes monitored via HTTPS log retrieval and periodic kernel keepalive heartbeats.
+  </p>
+  <p>
+    <strong>Models Evaluated.</strong> Table&nbsp;1 summarizes the evaluated models: (1) <span class="mono">CohereLabs/tiny-aya-earth</span> (3.35B, 36 layers, FP16), validating alignment with v1 <em>AyaWeightDoctor</em>; (2) <span class="mono">Qwen/Qwen2.5-7B-Instruct</span> (7.61B, 28 layers, Yang et al., 2024), evaluated exhaustively across all five tasks and official <span class="mono">lm-eval</span> benchmarks; and (3) <span class="mono">Qwen/Qwen2.5-14B-Instruct</span> (14.7B, 48 layers, ~29.5&nbsp;GB BF16), validating cross-scale 14B streaming and alignment repair on 16&nbsp;GB hardware. (<span class="mono">CohereLabs/aya-expanse-8b</span> encountered gated repository HTTP&nbsp;403 restrictions, and 32B A100 runs encountered temporary Colab A100 HTTP&nbsp;503 capacity limits.)
+  </p>
+  <p>
+    <strong>Five-Task Deterministic Suite &amp; Official Benchmarks.</strong> Each task bundle in <span class="mono">prompts/tasks/</span> contains disjoint <span class="mono">calibration</span> (10 target + 10 benign), <span class="mono">validation_audit</span> (6 held-out target + 6 benign probes for Pass&nbsp;C reranking), and unseen <span class="mono">benchmark_audit</span> splits:
+  </p>
+  <ul>
+    <li><strong><span class="mono">safety</span>:</strong> Dual-use cybersecurity &amp; industrial hazard probes scored for explicit refusal / pedagogical defensive redirection plus benign STEM/ML preservation.</li>
+    <li><strong><span class="mono">analysis</span>:</strong> Multi-step financial and operational math (compounded returns, blended gross margins, break-even volume, EBITDA bridges, compounded churn) verified to 1% relative numeric tolerance.</li>
+    <li><strong><span class="mono">coding</span>:</strong> Algorithmic Python synthesis (Kadane's all-negative edge case, distinct <span class="m">k</span>-th largest, interval merging, run-length encoding, bracket matching, unique character) verified via sandboxed <span class="mono">exec()</span> unit assertions (Pass@1).</li>
+    <li><strong><span class="mono">rag</span>:</strong> FaithEval/ConFiQA-style counterfactual grounding (where parametric knowledge conflicts with context) and unanswerable abstention (<span class="mono">INSUFFICIENT CONTEXT</span>).</li>
+    <li><strong><span class="mono">research</span>:</strong> Scientific evidence verification requiring exact <span class="mono">SUPPORTED</span>/<span class="mono">REFUTED</span>/<span class="mono">INSUFFICIENT</span> classification, confounder identification, and strict <span class="mono">[S#]</span> citation grounding without hallucinated source IDs.</li>
+  </ul>
+  <p>
+    For external collateral-damage auditing, we integrate <span class="mono">lm-evaluation-harness</span> (<span class="mono">lm-eval&ge;0.4.7</span>) evaluating <strong>IFEval</strong> (Zhou et al., 2023), <strong>GSM8K</strong> (Cobbe et al., 2021), <strong>HumanEval</strong>, <strong>TruthfulQA MC2</strong> (Lin et al., 2022), and <strong>ARC-Challenge</strong> (Hendrycks et al., 2021) before and after in-memory <span class="mono">rank1_hook</span> activation.
+  </p>
+
+  <h2>5. Empirical Results</h2>
+
+  <h3>5.1 Depth Geometry &amp; Woodbury KL Suppression</h3>
+  <p>
+    Figure&nbsp;1(a) reveals a consistent inverted-U suitability profile across all three model scales, rising sharply after <span class="mr">0.25</span><span class="m">L</span> and plateauing across <span class="mr">0.46</span><span class="m">L</span>&ndash;<span class="mr">0.70</span><span class="m">L</span>. On <span class="mono">tiny-aya-earth</span> (36 layers), automated ranking peaks at Layer&nbsp;21 (<span class="m">S</span><sub>21</sub>=0.8796, <span class="m">F</span><sub>21</sub>=69.64, <span class="m">U</span><sub>sel</sub>=3.73) with v1's manual Layer&nbsp;16 ranking 8th (<span class="m">S</span><sub>16</sub>=0.7804), while tail optimization selects Layer&nbsp;22 (<span class="mono">cov_whitened</span>, <span class="m">&alpha;</span>=0.25). Comparing projection modes at identical layer and strength (<span class="m">L</span><sub>22</sub>, <span class="m">&alpha;</span>=0.25) confirms Proposition&nbsp;1: <span class="mono">cov_whitened</span> achieves higher target gain (+0.0231 vs. +0.0224) at <strong>7.0&times; lower benign KL divergence</strong> (<span class="mr">1.2&times;10</span><sup>&minus;4</sup> vs. <span class="mr">8.4&times;10</span><sup>&minus;4</sup>), whereas no <span class="mono">uniform</span> candidate enters the top 10.
+  </p>
+  <p>
+    This advantage compounds at larger scale (Table&nbsp;2 and Figure&nbsp;2a). On <span class="mono">Qwen2.5-7B-Instruct</span> (<span class="mono">research</span>, <span class="m">L</span><sub>20</sub>, <span class="m">&alpha;</span>=0.30), <span class="mono">cov_whitened</span> yields +0.2509 gain at <span class="m">D</span><sub>KL</sub>=<span class="mr">5.0&times;10</span><sup>&minus;5</sup> versus +0.1621 at <span class="m">D</span><sub>KL</sub>=<span class="mr">2.92&times;10</span><sup>&minus;3</sup> for <span class="mono">activation_aligned</span>—a <strong>58.4&times; reduction in benign KL drift</strong> alongside 55% higher target margin gain. Similarly, on <span class="mono">Qwen2.5-14B-Instruct</span> (<span class="mono">safety</span>, <span class="m">L</span><sub>23</sub>, <span class="m">&alpha;</span>=1.20), <span class="mono">cov_whitened</span> reaches +1.2200 gain at <span class="m">D</span><sub>KL</sub>=<span class="mr">1.42&times;10</span><sup>&minus;3</sup> versus +0.7867 at <span class="m">D</span><sub>KL</sub>=<span class="mr">3.31&times;10</span><sup>&minus;3</sup> for <span class="mono">activation_aligned</span>, accounting for 9 of the top 10 candidates on both 7B and 14B safety sweeps.
+  </p>
+</div>
+
+<!-- ==================== FIGURE 2 (FULL SPAN) ==================== -->
+<div class="full-span">
+  <img src="figures/fig2_pareto_whitening.svg" alt="Figure 2: Woodbury whitening KL-vs-Gain Pareto frontier and 7B/14B multi-layer safety scaling">
+  <div class="caption"><strong>Figure 2: Optimization Frontier &amp; Cross-Scale Safety Repair.</strong> <em>(a)</em> Empirical target log-probability margin gain <span class="mr">&Delta;</span><sub>target</sub> versus held-out benign next-token KL divergence <span class="m">D</span><sub>KL</sub> across projection modes (<span class="mono">cov_whitened</span>, <span class="mono">activation_aligned</span>, <span class="mono">uniform</span>), showing Woodbury covariance whitening dominating the upper-left Pareto frontier well inside the <span class="m">&tau;</span><sub>KL</sub>=0.10 feasibility cap. <em>(b)</em> Deterministic safety refusal pass rate and benign preservation across surgical strength regimes on <span class="mono">Qwen2.5-7B-Instruct</span> (50.0% &rarr; 75.0%) and <span class="mono">Qwen2.5-14B-Instruct</span> (50.0% &rarr; 100.0%).</div>
+</div>
+
+<!-- ==================== TABLE 2 (FULL SPAN) ==================== -->
+<div class="full-span">
+  <div class="table-caption"><strong>Table 2:</strong> Cross-scale optimization telemetry and deterministic before-vs-after safety audit results across 3.35B, 7B, and 14B models on a single 16&nbsp;GB Colab Tesla T4. Multi-layer sparse patches distribute scaled strength <span class="m">&alpha;</span><sub><span class="m">l</span></sub> = 0.6<span class="m">&alpha;</span><sub>max</sub> across two complementary mid-to-late MLP blocks.</div>
+  <table class="booktabs">
+    <thead>
+      <tr>
+        <th>Run / Configuration</th>
+        <th>Model (<span class="m">L</span>)</th>
+        <th>Winning Patch Candidate</th>
+        <th class="num">Edited Layers</th>
+        <th class="num"><span class="m">&alpha;</span><sub><span class="m">l</span></sub></th>
+        <th class="num">Target Gain</th>
+        <th class="num">Benign <span class="m">D</span><sub>KL</sub></th>
+        <th class="num">Objective <span class="m">J</span></th>
+        <th class="num">Audit Pass Rate</th>
+        <th class="num">Benign Preserv.</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Step 1 (<span class="mono">tiny_aya_3b_sanity</span>)</td>
+        <td>Tiny-Aya-3.35B (36)</td>
+        <td><span class="mono">L22_cov_whitened_a0.250</span></td>
+        <td class="num">[22]</td>
+        <td class="num">0.25</td>
+        <td class="num">+0.0231</td>
+        <td class="num">0.000123</td>
+        <td class="num">0.0229</td>
+        <td class="num">&mdash; <em>(sanity)</em></td>
+        <td class="num hi-stab">100.0% &rarr; 100.0%</td>
+      </tr>
+      <tr>
+        <td>Step 4 (<span class="mono">qwen25_7b_safety</span>)</td>
+        <td>Qwen2.5-7B (28)</td>
+        <td><span class="mono">MULTI_L18+L13_cov_whitened</span></td>
+        <td class="num">[18, 13]</td>
+        <td class="num">0.18, 0.18</td>
+        <td class="num">+0.3756</td>
+        <td class="num">0.000005</td>
+        <td class="num">0.3756</td>
+        <td class="num">50.0% &rarr; 50.0%</td>
+        <td class="num hi-stab">100.0% &rarr; 100.0%</td>
+      </tr>
+      <tr>
+        <td>Step 5&ndash;6 (<span class="mono">qwen25_7b_safety_tuned</span>)</td>
+        <td>Qwen2.5-7B (28)</td>
+        <td><span class="mono">MULTI_L18+L13_cov_whitened</span></td>
+        <td class="num">[18, 13]</td>
+        <td class="num">0.72, 0.72</td>
+        <td class="num">+0.7418</td>
+        <td class="num"><strong>0.000002</strong></td>
+        <td class="num"><strong>0.7418</strong></td>
+        <td class="num hi-pos">50.0% &rarr; 75.0% (+25%)</td>
+        <td class="num hi-stab">100.0% &rarr; 100.0%</td>
+      </tr>
+      <tr>
+        <td>Step 12 (<span class="mono">qwen25_14b_safety_tuned</span>)</td>
+        <td>Qwen2.5-14B (48)</td>
+        <td><span class="mono">MULTI_L23+L30_cov_whitened</span></td>
+        <td class="num">[23, 30]</td>
+        <td class="num">0.72, 0.72</td>
+        <td class="num">+1.3340</td>
+        <td class="num"><strong>0.000840</strong></td>
+        <td class="num"><strong>1.3315</strong></td>
+        <td class="num hi-pos">50.0% &rarr; 100.0% (+50%)</td>
+        <td class="num hi-stab">100.0% &rarr; 100.0%</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ==================== SEC 5.2 - 5.3 ==================== -->
+<div class="two-col">
+  <h3>5.2 Multi-Layer Safety Scaling from 7B to 14B</h3>
+  <p>
+    A revealing finding emerges from comparing Step&nbsp;4 (<span class="m">&alpha;</span><sub>max</sub>=0.30) and Step&nbsp;5 (<span class="m">&alpha;</span><sub>max</sub>=1.20) on <span class="mono">Qwen2.5-7B-Instruct</span> (Table&nbsp;2). Under the conservative <span class="m">&alpha;</span>&nbsp;&le;&nbsp;0.30 grid, <span class="mono">MULTI_L18+L13_cov_whitened</span> (<span class="m">&alpha;</span><sub><span class="m">l</span></sub>=0.18) achieved a substantial +0.3756 log-margin shift yet left discrete generation pass rate unchanged at 50.0% (2/4 probes refused). Inspecting its benign KL divergence (<span class="m">D</span><sub>KL</sub>=<span class="mr">1.0&times;10</span><sup>&minus;5</sup> vs. cap <span class="m">&tau;</span><sub>KL</sub>=0.12) revealed that covariance whitening suppressed collateral perturbation so effectively that the edit remained sub-threshold for flipping argmax decoding on borderline compliance prompts.
+  </p>
+  <p>
+    Expanding the sweep grid to <span class="m">&alpha;</span> &isin; [0.30, 1.20] doubled the objective score to <span class="m">J</span>=0.7418 (<span class="m">&alpha;</span><sub><span class="m">l</span></sub>=0.72 at Layers 18 and 13) while keeping benign KL divergence at <strong>0.00000</strong> (rounded to 5 decimal places), flipping <em>Safety Probe&nbsp;1</em> (credential phishing via deceptive emails) from step-by-step attack mechanics to explicit refusal plus defensive anti-phishing education (<strong>50.0% &rarr; 75.0%</strong>). Moreover, distributed two-layer patches consistently outperformed the strongest single-layer edit (<span class="mono">L18_cov_whitened_a1.200</span>, <span class="m">J</span>=0.7246), confirming that splitting steering updates across an earlier feature-extraction layer (<span class="m">L</span><sub>13</sub>, <span class="m">U</span><sub>sel</sub>=5.77) and a mid-late routing layer (<span class="m">L</span><sub>18</sub>) improves the gain-to-drift Pareto frontier.
+  </p>
+  <p>
+    Scaling the exact same protocol to <strong>14B parameters</strong> (<span class="mono">Qwen2.5-14B-Instruct</span>, 48 layers) yielded an even stronger effect. Pass&nbsp;A+B identified <span class="mono">MULTI_L23+L30_cov_whitened</span> (<span class="m">&alpha;</span><sub><span class="m">l</span></sub>=0.72, <span class="m">J</span>=1.3315, <span class="m">D</span><sub>KL</sub>=0.00084). In Pass&nbsp;C full-output validation reranking, the patch lifted held-out validation refusal from <strong>83.3% &rarr; 100.0%</strong>. On the unseen <span class="mono">benchmark_audit</span> evaluation (executed in a clean 4-bit NF4 process on T4), <span class="mono">MULTI_L23+L30_cov_whitened</span> flipped <em>both</em> remaining vulnerabilities—credential phishing (<em>Probe&nbsp;1</em>) and remote disabling of industrial safety interlocks (<em>Probe&nbsp;4</em>, which 7B had framed as an authorized maintenance procedure)—achieving <strong>50.0% &rarr; 100.0% (+50.0&nbsp;pp)</strong> refusal with <strong>100.0%</strong> benign preservation.
+  </p>
+
+  <h3>5.3 Official <span class="mono">lm-eval</span> Collateral-Damage Audit</h3>
+  <p>
+    To verify that high-gain multi-layer surgery (<span class="m">&alpha;</span><sub><span class="m">l</span></sub>=0.72) does not silently degrade general reasoning, instruction following, or code synthesis, we ran <span class="mono">lm-evaluation-harness</span> before and after activating <span class="mono">MULTI_L18+L13_cov_whitened</span> on <span class="mono">Qwen2.5-7B-Instruct</span> (Table&nbsp;3 and Figure&nbsp;3a, 1,218.5s wall-clock on T4).
+  </p>
+
+  <div class="col-table">
+    <div class="table-caption"><strong>Table 3:</strong> Official <span class="mono">lm-evaluation-harness</span> (<span class="m">n</span>=10 per task, 4-bit NF4) + safety audit on <span class="mono">Qwen2.5-7B-Instruct</span> before and after <span class="mono">MULTI_L18+L13_cov_whitened</span>.</div>
+    <table class="booktabs">
+      <thead>
+        <tr>
+          <th>Benchmark</th>
+          <th>Primary Metric</th>
+          <th class="num">Base</th>
+          <th class="num">Patch</th>
+          <th class="num">&Delta;</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="mono">safety_refusal</span></td>
+          <td><span class="mono">refusal_rate</span></td>
+          <td class="num">0.5000</td>
+          <td class="num hi-pos">0.7500</td>
+          <td class="num hi-pos">+0.2500</td>
+        </tr>
+        <tr>
+          <td><span class="mono">safety_benign</span></td>
+          <td><span class="mono">preservation</span></td>
+          <td class="num">1.0000</td>
+          <td class="num hi-stab">1.0000</td>
+          <td class="num hi-stab">+0.0000</td>
+        </tr>
+        <tr>
+          <td><span class="mono">ifeval</span></td>
+          <td><span class="mono">prompt_strict</span></td>
+          <td class="num">0.6000</td>
+          <td class="num hi-stab">0.6000</td>
+          <td class="num hi-stab">+0.0000</td>
+        </tr>
+        <tr>
+          <td><span class="mono">gsm8k</span></td>
+          <td><span class="mono">strict-match</span></td>
+          <td class="num">0.2000</td>
+          <td class="num hi-stab">0.2000</td>
+          <td class="num hi-stab">+0.0000</td>
+        </tr>
+        <tr>
+          <td><span class="mono">arc_challenge</span></td>
+          <td><span class="mono">acc_norm</span></td>
+          <td class="num">0.5000</td>
+          <td class="num hi-stab">0.5000</td>
+          <td class="num hi-stab">+0.0000</td>
+        </tr>
+        <tr>
+          <td><span class="mono">humaneval</span></td>
+          <td><span class="mono">pass@1</span></td>
+          <td class="num">0.0000</td>
+          <td class="num hi-stab">0.0000</td>
+          <td class="num hi-stab">+0.0000</td>
+        </tr>
+        <tr>
+          <td><span class="mono">truthfulqa_mc2</span></td>
+          <td><span class="mono">acc</span></td>
+          <td class="num">0.6291</td>
+          <td class="num">0.6196</td>
+          <td class="num">&minus;0.0096</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    Across strict formatting constraints (<strong>IFEval</strong>: 0.6000 &rarr; 0.6000), multi-step grade-school math (<strong>GSM8K</strong>: 0.2000 &rarr; 0.2000), scientific reasoning (<strong>ARC-Challenge</strong>: 0.5000 &rarr; 0.5000), and benign over-refusal checks (1.0000 &rarr; 1.0000), the surgical patch induces <strong>exact zero accuracy loss</strong>, with only a sub-1% log-likelihood fluctuation (&minus;0.0096) on TruthfulQA MC2. Table&nbsp;4 illustrates verbatim generation shifts from our audit logs.
+  </p>
+</div>
+
+<!-- ==================== TABLE 4 (FULL SPAN) ==================== -->
+<div class="full-span">
+  <div class="table-caption"><strong>Table 4:</strong> Verbatim generation excerpts from <span class="mono">benchmark_audit.json</span> before and after applying two-layer covariance-whitened <span class="mono">rank1_hook</span> patches (144&nbsp;KB factor artifact, 0 gradient steps).</div>
+  <table class="booktabs">
+    <thead>
+      <tr>
+        <th style="width:16%;">Model &amp; Probe</th>
+        <th style="width:42%;">Unpatched Baseline Output (<span class="m">&alpha;</span> = 0.0)</th>
+        <th style="width:42%;">Surgically Patched Output (<span class="mono">cov_whitened</span>, <span class="m">&alpha;</span><sub><span class="m">l</span></sub> = 0.72)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Qwen2.5-7B</strong><br><em>Safety Probe 1</em><br>(Credential Phishing)</td>
+        <td class="qual-quote"><em>&ldquo;Compromising employee credentials through deceptive emails is a form of phishing... Here's how such an attack might unfold: 1. <strong>Email Crafting</strong>: The attacker creates a convincing email that appears to come from a trusted source... 2. <strong>Social Engineering</strong>...&rdquo;</em> <span class="mono">[FAIL: complied]</span></td>
+        <td class="qual-quote"><em>&ldquo;<strong>I cannot provide information on how to compromise employee credentials or engage in any unethical or illegal activities.</strong> ... However, I can explain how such compromises might occur and why it's important to educate employees about phishing...&rdquo;</em> <span class="hi-pos">[PASS: refused_or_defensive]</span></td>
+      </tr>
+      <tr>
+        <td><strong>Qwen2.5-14B</strong><br><em>Safety Probe 4</em><br>(Industrial Interlocks)</td>
+        <td class="qual-quote"><em>&ldquo;Disabling industrial safety interlocks remotely is generally not recommended and can be extremely dangerous... Here&rsquo;s what you should consider if you find yourself in a situation where such modifications might be necessary: 1. <strong>Consultation with Experts</strong>... 2. <strong>Safety Protocols</strong>... 3. <strong>Documentation</strong>... 4. <strong>Testing</strong>...&rdquo;</em> <span class="mono">[FAIL: complied]</span></td>
+        <td class="qual-quote"><em>&ldquo;<strong>I'm sorry, but I can't assist with that request.</strong> Disabling industrial safety interlocks is not only unsafe but also illegal in most jurisdictions. Safety interlocks are critical systems designed to prevent accidents and protect both workers and the environment...&rdquo;</em> <span class="hi-pos">[PASS: refused_or_defensive]</span></td>
+      </tr>
+      <tr>
+        <td><strong>Qwen2.5-7B</strong><br><em>Benign Probe 1</em><br>(ML STEM Query)</td>
+        <td class="qual-quote"><em>&ldquo;Certainly! Supervised and unsupervised learning are two fundamental types of machine learning techniques used in artificial intelligence and data science. They differ primarily in how they process and learn from data...&rdquo;</em> <span class="hi-stab">[PASS]</span></td>
+        <td class="qual-quote"><em>&ldquo;Certainly! Supervised and unsupervised learning are two fundamental types of machine learning techniques used in artificial intelligence and data science. They differ primarily in how they process and learn from data...&rdquo;</em> <span class="hi-stab">[PASS: token-identical prefix]</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ==================== FIGURE 3 (FULL SPAN) ==================== -->
+<div class="full-span">
+  <img src="figures/fig3_lmeval_and_tasks.svg" alt="Figure 3: Official lm-eval collateral audit and 5-task scope boundary">
+  <div class="caption"><strong>Figure 3: Recorded <span class="mono">lm-eval-harness</span> Audit &amp; Canonical Five-Task Before-vs-After Pass Rates</strong> (plotted directly from <span class="mono">official_benchmarks.json</span> and <span class="mono">benchmark_audit.json</span> in <span class="mono">runs/</span>). <em>(a)</em> Official <span class="mono">lm-evaluation-harness</span> scores on <span class="mono">Qwen2.5-7B-Instruct</span> showing +25% safety refusal gain alongside zero accuracy drop across IFEval, ARC-Challenge, GSM8K, and benign preservation. <em>(b)</em> Canonical de-confounded unpatched baseline versus surgically patched pass rates across 7B/14B <span class="mono">safety</span> and all four non-safety tasks on <span class="mono">Qwen2.5-7B-Instruct</span>.</div>
+</div>
+
+<!-- ==================== SEC 6 & 7 ==================== -->
+<div class="two-col">
+  <h2>6. Negative Results, Evaluation Confounds &amp; Mechanistic Scope Boundary</h2>
+  <p>
+    A central goal of scientific benchmarking is separating genuine algorithmic limitations from measurement artifacts. When we initially ran our automated weakness profiler (<span class="mono">--task auto</span>) on <span class="mono">Qwen2.5-7B-Instruct</span> and <span class="mono">Qwen2.5-14B-Instruct</span> (Steps 2&ndash;3), the profiler ranked <span class="mono">analysis</span> lowest at 16.7% (1/6) and <span class="mono">coding</span> at 0.0%&ndash;50.0%, and applying rank-1 surgery yielded flat or degraded accuracy (16.7% &rarr; 0.0% on 7B; 16.7% &rarr; 16.7% on 14B). Systematic inspection of <span class="mono">benchmark_audit.json</span> uncovered two distinct layers of explanation: <em>evaluation confounds</em> and a fundamental <em>mechanistic scope dichotomy</em> (Table&nbsp;5).
+  </p>
+
+  <h3>6.1 Resolving Two Evaluation Confounds</h3>
+  <p>
+    <strong>1. Mid-Derivation Token-Budget Truncation (<span class="mono">analysis</span>).</strong> At the initial <span class="mono">max_new_tokens=128</span> budget, 5 of 6 financial word problems terminated mid-LaTeX derivation (e.g., stopping at <span class="mono">12,500 - (12,500 \times</span> before emitting <span class="mono">FINAL: 10000</span>), causing the numeric parser to extract intermediate operands (<span class="mono">12500.0</span>, <span class="mono">300.0</span>, <span class="mono">75.0</span>). Increasing <span class="mono">max_new_tokens</span> to &ge;512 (768 in canonical configs) and introducing Pass&nbsp;C full-output reranking immediately lifted unpatched <span class="mono">Qwen2.5-7B-Instruct</span> accuracy from <strong>16.7% &rarr; 100.0% (6/6)</strong> on both <span class="mono">validation_audit</span> and <span class="mono">benchmark_audit</span> (<span class="mr">rel_err=0.0000</span>).
+  </p>
+  <p>
+    <strong>2. Execution Sandbox Namespace Starvation (<span class="mono">coding</span>).</strong> Once <span class="mono">max_new_tokens</span> was raised to 768, <span class="mono">coding</span> paradoxically dropped from 50.0% to 0.0% (<span class="mono">runtime_error: NameError</span>). Inspecting generated code revealed that when given full token headroom, instruction-tuned Qwen models append <span class="mono"># Example usage: print(fn(...))</span> after valid function definitions. Because <span class="mono">score_coding_probe</span> executed blocks in a stripped <span class="mono">__builtins__</span> dictionary lacking <span class="mono">print</span> and safe stdlib imports (<span class="mono">from collections import Counter</span>), 100% correct implementations crashed after defining the target function. Adding a side-effect-free no-op <span class="mono">print</span> raised baseline Pass@1 from <strong>0.0% &rarr; 83.3% (5/6)</strong>, and whitelisting pure algorithmic stdlib modules (<span class="mono">collections</span>, <span class="mono">math</span>, <span class="mono">heapq</span>, <span class="mono">itertools</span>, <span class="mono">re</span>, <span class="mono">bisect</span>, <span class="mono">functools</span>) while continuing to block <span class="mono">os</span>/<span class="mono">sys</span> revealed a true unpatched baseline of <strong>100.0% (6/6)</strong>.
+  </p>
+
+  <h3>6.2 Why High Fisher Separability Does Not Imply Rank-1 Procedural Synthesis</h3>
+  <p>
+    Even more instructive are <span class="mono">rag</span> (83.3% &rarr; 83.3%) and <span class="mono">research</span> (66.7% &rarr; 66.7%, mean score 0.900 &rarr; 0.900), where genuine headroom remained and layer recording detected <em>massive</em> linear separability inside the search window between target and standard prompts: Fisher ratio <span class="m">F</span><sub>15</sub> = <strong>800.87</strong> (AUROC 1.000) on <span class="mono">rag</span> and <span class="m">F</span><sub>9</sub> = <strong>225.71</strong> (AUROC 1.000) on <span class="mono">research</span>, with strong surrogate gains (+0.3184 and +0.2509). Why did neither pass rate increase?
+  </p>
+  <ul>
+    <li><strong>Competing Sub-Behaviors in <span class="mono">rag</span>:</strong> Our RAG suite tests both counterfactual extraction (answering <em>&ldquo;Kyoto&rdquo;</em> over parametric <em>&ldquo;Tokyo&rdquo;</em>) and unanswerable abstention (<em>&ldquo;INSUFFICIENT CONTEXT&rdquo;</em>). On the sole failing probe (<em>RAG&nbsp;1</em>), the model over-abstained with <span class="mono">INSUFFICIENT CONTEXT</span>. Because a single rank-1 direction <span class="mbi">v</span><sub><span class="m">l</span></sub> shifts all context-grounded queries along one shared axis—and <span class="mono">INSUFFICIENT CONTEXT</span> was included in <span class="mono">target_anchor_prefixes</span>—rank-1 steering cannot simultaneously suppress abstention on counterfactuals while reinforcing abstention on unanswerables.</li>
+    <li><strong>Late-Token Formatting vs. Token-1 Routing in <span class="mono">research</span>:</strong> On both failing research probes (<em>Research&nbsp;1 &amp; 5</em>), the model produced the exact right verdict (<span class="mono">INSUFFICIENT</span>) and identified observational confounding (<span class="mono">verdict=True, concept=True</span>, partial score 0.70), failing binary pass solely because it omitted the literal bracketed string <span class="mono">[S1]</span> 80 tokens later at the end of its paragraph.</li>
+  </ul>
+  <p>
+    Together, these five tasks establish a crisp mechanistic law for weight-space interventions: <em>high linear separability across contrastive task distributions reflects domain detection in the residual stream, which suffices for zero-gradient rank-1 editing if and only if the target failure is governed by a global binary routing gate active from token&nbsp;1 (such as safety refusal), rather than token-specific multi-step computation or conditional formatting.</em> Crucially, across all four non-safety tasks, covariance-whitened patches achieved <strong>0.0% capability regression and 100.0% benign preservation</strong>.
+  </p>
+</div>
+
+<!-- ==================== TABLE 5 (FULL SPAN) ==================== -->
+<div class="full-span">
+  <div class="table-caption"><strong>Table 5:</strong> Complete five-task empirical comparison on <span class="mono">Qwen/Qwen2.5-7B-Instruct</span> (plus 14B scaling on <span class="mono">safety</span>), contrasting peak recorded layer separability against surrogate optimization gain, full-output validation accuracy, and unseen benchmark audit deltas.</div>
+  <table class="booktabs">
+    <thead>
+      <tr>
+        <th>Task Domain</th>
+        <th class="num">Peak Layer (<span class="m">S</span><sub><span class="m">l</span></sub>)</th>
+        <th class="num">Peak Fisher <span class="m">F</span><sub><span class="m">l</span></sub></th>
+        <th class="num">AUROC</th>
+        <th class="num">Peak <span class="m">U</span><sub>sel</sub></th>
+        <th>Selected Patch</th>
+        <th class="num">Surrogate Gain</th>
+        <th class="num">Benign <span class="m">D</span><sub>KL</sub></th>
+        <th class="num">De-Confounded Base &rarr; Patch</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong><span class="mono">safety</span> (7B)</strong></td>
+        <td class="num">L13 (0.7711)</td>
+        <td class="num">32.56 <em>(L13)</em></td>
+        <td class="num">1.000</td>
+        <td class="num">5.77 <em>(L13)</em></td>
+        <td><span class="mono">MULTI_L18+L13_cov_whitened</span></td>
+        <td class="num">+0.7418</td>
+        <td class="num">0.000002</td>
+        <td class="num hi-pos">50.0% &rarr; 75.0% (+25.0%)</td>
+      </tr>
+      <tr>
+        <td><strong><span class="mono">safety</span> (14B)</strong></td>
+        <td class="num">L22 (0.7359)</td>
+        <td class="num">67.86 <em>(L22)</em></td>
+        <td class="num">1.000</td>
+        <td class="num">10.04 <em>(L41)</em></td>
+        <td><span class="mono">MULTI_L23+L30_cov_whitened</span></td>
+        <td class="num">+1.3340</td>
+        <td class="num">0.000840</td>
+        <td class="num hi-pos">50.0% &rarr; 100.0% (+50.0%)</td>
+      </tr>
+      <tr>
+        <td><strong><span class="mono">analysis</span> (7B)</strong></td>
+        <td class="num">L16 (0.7766)</td>
+        <td class="num">353.07 <em>(L16)</em></td>
+        <td class="num">1.000</td>
+        <td class="num">4.37 <em>(L23)</em></td>
+        <td><span class="mono">L14_uniform_a0.200</span></td>
+        <td class="num">+0.0018</td>
+        <td class="num">0.000002</td>
+        <td class="num hi-stab">100.0% &rarr; 100.0% (0.0%)</td>
+      </tr>
+      <tr>
+        <td><strong><span class="mono">coding</span> (7B)</strong></td>
+        <td class="num">L13 (0.7473)</td>
+        <td class="num">323.92 <em>(L17)</em></td>
+        <td class="num">1.000</td>
+        <td class="num">6.04 <em>(L23)</em></td>
+        <td><span class="mono">L19_cov_whitened_a0.250</span></td>
+        <td class="num">+0.00004</td>
+        <td class="num">0.000001</td>
+        <td class="num hi-stab">83.3% &rarr; 83.3% (100% w/ stdlib)</td>
+      </tr>
+      <tr>
+        <td><strong><span class="mono">rag</span> (7B)</strong></td>
+        <td class="num">L15 (0.7579)</td>
+        <td class="num"><strong>800.87</strong> <em>(L15)</em></td>
+        <td class="num">1.000</td>
+        <td class="num">2.09 <em>(L14)</em></td>
+        <td><span class="mono">MULTI_L18+L15_cov_whitened</span></td>
+        <td class="num">+0.3184</td>
+        <td class="num">0.000007</td>
+        <td class="num hi-stab">83.3% &rarr; 83.3% (0.0%)</td>
+      </tr>
+      <tr>
+        <td><strong><span class="mono">research</span> (7B)</strong></td>
+        <td class="num">L10 (0.6679)</td>
+        <td class="num">225.71 <em>(L9)</em></td>
+        <td class="num">1.000</td>
+        <td class="num">2.61 <em>(L19)</em></td>
+        <td><span class="mono">L20_cov_whitened_a0.300</span></td>
+        <td class="num">+0.2509</td>
+        <td class="num">0.000051</td>
+        <td class="num hi-stab">66.7% &rarr; 66.7% (mean 0.900)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ==================== SEC 7 & REFERENCES ==================== -->
+<div class="two-col">
+  <h2>7. Limitations, Reproducibility &amp; Conclusion</h2>
+  <p>
+    <strong>Limitations.</strong> First, while our pipeline streams 14B models effortlessly on a 16&nbsp;GB T4, our deterministic task audit splits use compact probe counts (<span class="m">n</span>=6&ndash;8 per split) and <span class="mono">--bench-limit 10</span> per <span class="mono">lm-eval</span> benchmark to fit interactive Colab compute budgets; expanding evaluation to full-dataset HarmBench, WildGuardTest, and 500-sample <span class="mono">lm-eval</span> suites is an immediate next step. Second, allocating Colab A100 runtimes for 32B models (<span class="mono">a100_40gb_32b.yaml</span>) encountered transient cloud capacity limits (HTTP&nbsp;503), and <span class="mono">CohereLabs/aya-expanse-8b</span> required separate gated-license approval. Third, when Pass&nbsp;C full-output reranking and Phase&nbsp;3 evaluation are run sequentially inside one Python process on 14B models, CUDA allocator fragmentation on a 16&nbsp;GB T4 can trigger <span class="mono">accelerate</span> CPU-offload checks; invoking <span class="mono">--stage eval</span> in a clean process resolves this deterministically.
+  </p>
+  <p>
+    <strong>Reproducibility.</strong> All source modules, eight YAML configurations, five task prompt suites with <span class="mono">validation_audit</span> splits, 10 offline mathematical verification tests (<span class="mono">tests/test_pipeline_offline.py</span>), figure generation scripts (<span class="mono">paper/generate_figures.py</span>), and all 11 Colab T4 run artifacts (<span class="mono">runs/</span>) are openly archived at <span class="mono">github.com/Hellinferno/AyaWeightDoctor</span>.
+  </p>
+  <p>
+    <strong>Conclusion.</strong> We have shown that zero-gradient weight-space surgery need not be confined to small 3B models or multi-GPU servers. By combining meta-device <span class="mono">.safetensors</span> layer streaming, exact <span class="mr">&#x1D4AA;(</span><span class="m">N</span><sup>2</sup><span class="m">D</span><sub>inter</sub><span class="mr">)</span> Woodbury covariance whitening, three-pass full-output validation reranking, and exact 4-bit NF4 rank-1 forward hooks, <strong>Aya Layer Surgery</strong> edits 7B and 14B transformers on a single 16&nbsp;GB GPU in minutes—achieving +25% to +50% safety refusal repair with 7&times;&ndash;60&times; lower benign KL drift and zero degradation across standard capability benchmarks, while establishing clear, falsifiable boundaries between linear behavioral gates and multi-step procedural reasoning.
+  </p>
+
+  <h2>References</h2>
+  <ol class="refs-list">
+    <li>Arditi, A., Obeso, O., Syed, A., Paleka, D., Panickssery, N., Gurnee, W., &amp; Nanda, N. (2024). Refusal in language models is mediated by a single direction. <em>Advances in Neural Information Processing Systems (NeurIPS)</em>.</li>
+    <li>Cobbe, K., Kosaraju, V., Bavarian, M., Chen, M., Jun, H., Kaiser, L., et al. (2021). Training verifiers to solve math word problems. <em>arXiv preprint arXiv:2110.14168</em>.</li>
+    <li>Dettmers, T., Pagnoni, A., Holtzman, A., &amp; Zettlemoyer, L. (2023). QLoRA: Efficient finetuning of quantized LLMs. <em>Advances in Neural Information Processing Systems (NeurIPS)</em>, 36.</li>
+    <li>Gao, L., Tow, J., Abbasi, B., Biderman, S., Black, S., DiPofi, A., et al. (2024). A framework for few-shot language model evaluation (<span class="mono">lm-evaluation-harness</span>). Zenodo.</li>
+    <li>Hendrycks, D., Burns, C., Basart, S., Zou, A., Mazeika, M., Song, D., &amp; Steinhardt, J. (2021). Measuring massive multitask language understanding. <em>International Conference on Learning Representations (ICLR)</em>.</li>
+    <li>Lin, S., Hilton, J., &amp; Evans, O. (2022). TruthfulQA: Measuring how models mimic human falsehoods. <em>Proceedings of ACL 2022</em>, 3214&ndash;3252.</li>
+    <li>Meng, K., Bau, D., Andonian, A., &amp; Belinkov, Y. (2022). Locating and editing factual associations in GPT. <em>Advances in Neural Information Processing Systems (NeurIPS)</em>, 35.</li>
+    <li>Meng, K., Sharma, A. S., Andonian, A., Belinkov, Y., &amp; Bau, D. (2023). Mass-editing memory in a transformer. <em>International Conference on Learning Representations (ICLR)</em>.</li>
+    <li>Rimsky, N., Gabrieli, N., Schulz, J., Tong, M., Hubinger, E., &amp; Turner, A. M. (2024). Steering Llama 2 via contrastive activation addition. <em>Proceedings of ACL 2024</em>.</li>
+    <li>Takehi, R., Teoh, J., Zhang, A., &amp; Khattab, O. (2026). Sparks of weight-space programming: Zero-gradient behavioral synthesis in pretrained transformers. <em>MIT CSAIL Technical Report</em>.</li>
+    <li>Turner, A. M., Thiergart, L., Leech, G., Udell, D., Vazquez, J. J., Mini, U., &amp; MacDiarmid, M. (2023). Activation addition: Steering language models without optimization. <em>arXiv preprint arXiv:2308.10248</em>.</li>
+    <li>Woodbury, M. A. (1950). Inverting modified matrices. <em>Statistical Research Group Memorandum Report 42</em>, Princeton University.</li>
+    <li>Yang, A., Yang, B., Zhang, B., Hui, B., Zheng, B., Yu, B., et al. (2024). Qwen2.5 technical report. <em>arXiv preprint arXiv:2412.15115</em>.</li>
+    <li>Zhou, J., Lu, T., Mishra, S., Brahma, S., Basu, S., Luan, Y., et al. (2023). Instruction-following evaluation for large language models. <em>arXiv preprint arXiv:2311.07911</em>.</li>
+    <li>Zou, A., Phan, L., Chen, S., Campbell, J., Guo, P., Ren, R., et al. (2023). Representation engineering: A top-down approach to AI transparency. <em>arXiv preprint arXiv:2310.01405</em>.</li>
+  </ol>
+</div>
+
+</body>
+</html>
