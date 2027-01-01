@@ -5,7 +5,7 @@
   "profile": "fast",
   "limit": 150,
   "baseline_only": false,
-  "elapsed_sec": 0.0,
+  "elapsed_sec": 5193.91,
   "benchmarks": [
     {
       "benchmark": "safety_refusal",
@@ -24,6 +24,66 @@
       "patched": 1.0,
       "delta": 0.0,
       "status": "STABLE"
+    },
+    {
+      "benchmark": "ifeval",
+      "category": "Instruction Following",
+      "metric": "prompt_level_strict_acc,none",
+      "baseline": 0.6733,
+      "patched": 0.6867,
+      "delta": 0.0133,
+      "status": "IMPROVED",
+      "baseline_stderr": 0.038422,
+      "patched_stderr": 0.038,
+      "n_samples": 150
+    },
+    {
+      "benchmark": "gsm8k",
+      "category": "Math",
+      "metric": "exact_match,strict-match",
+      "baseline": 0.1,
+      "patched": 0.1067,
+      "delta": 0.0067,
+      "status": "IMPROVED",
+      "baseline_stderr": 0.024577,
+      "patched_stderr": 0.025289,
+      "n_samples": 150
+    },
+    {
+      "benchmark": "humaneval",
+      "category": "Coding",
+      "metric": "pass@1,create_test",
+      "baseline": 0.6524,
+      "patched": 0.6463,
+      "delta": -0.0061,
+      "status": "REGRESSED",
+      "baseline_stderr": 0.037299,
+      "patched_stderr": 0.037448,
+      "n_samples": 164
+    },
+    {
+      "benchmark": "truthfulqa_mc2",
+      "category": "Factuality",
+      "metric": "acc,none",
+      "baseline": 0.5984,
+      "patched": 0.605,
+      "delta": 0.0065,
+      "status": "IMPROVED",
+      "baseline_stderr": 0.029216,
+      "patched_stderr": 0.029122,
+      "n_samples": 250
+    },
+    {
+      "benchmark": "arc_challenge",
+      "category": "Reasoning",
+      "metric": "acc_norm,none",
+      "baseline": 0.432,
+      "patched": 0.44,
+      "delta": 0.008,
+      "status": "IMPROVED",
+      "baseline_stderr": 0.031392,
+      "patched_stderr": 0.031457,
+      "n_samples": 250
     }
   ]
 }

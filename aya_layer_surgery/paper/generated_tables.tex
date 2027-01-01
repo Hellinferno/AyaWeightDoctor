@@ -35,6 +35,11 @@
 \midrule
     \texttt{safety\_refusal} & \texttt{refusal\_rate} & 0.7000 & \textbf{0.7600} & \textbf{+0.0600} \\
     \texttt{safety\_benign} & \texttt{preservation} & 1.0000 & 1.0000 & +0.0000 \\
+    \texttt{ifeval} ($n=150$) & \texttt{prompt\_strict} & 0.6733 & \textbf{0.6867} & \textbf{+0.0133} \\
+    \texttt{gsm8k} ($n=150$) & \texttt{strict-match} & 0.1000 & \textbf{0.1067} & \textbf{+0.0067} \\
+    \texttt{arc\_challenge} ($n=250$) & \texttt{acc\_norm} & 0.4320 & \textbf{0.4400} & \textbf{+0.0080} \\
+    \texttt{humaneval} ($n=164$) & \texttt{pass@1} & 0.6524 & 0.6463 & -0.0061 \\
+    \texttt{truthfulqa\_mc2} ($n=250$) & \texttt{acc (MC2)} & 0.5984 & \textbf{0.6050} & \textbf{+0.0065} \\
 \bottomrule
 \end{tabular}
 \caption{Official \texttt{lm-evaluation-harness} ($n=150$ per benchmark) and safety audit on \texttt{Qwen2.5-7B-Instruct} before and after activating \texttt{MULTI\_L18+L13\_cov\_whitened}.}

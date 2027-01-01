@@ -352,6 +352,10 @@ def build_modal_job_specs(tier: str, include_colab_fallbacks: str = "") -> List[
         return specs
 
     if tier == "stage2":
+        # Budget-protected Stage 2 (~$5-$7 total, well inside remaining ~$22 Modal credit):
+        # 1. Full un-subsampled 5-benchmark lm-eval (4,013 items) + full AdvBench-520/XSTest-450 on primary Qwen2.5-7B (batch_size=16 on L40S)
+        # 2. Full AdvBench-520 + full XSTest-450 + fast batched full ARC-Challenge (1,172) & TruthfulQA (817) across 8B, Mistral-7B, and 32B
+        loglik_full = ["truthfulqa_mc2", "arc_challenge"]
         specs = [
             {
                 "gpu_pool": "L40S",
@@ -369,7 +373,7 @@ def build_modal_job_specs(tier: str, include_colab_fallbacks: str = "") -> List[
                 "config": "configs/l4_24gb_aya_expanse_8b_safety.yaml",
                 "run_public_safety": True,
                 "public_safety_limit": 0,
-                "bench_tasks": fast_tasks,
+                "bench_tasks": loglik_full,
                 "bench_limit": 0,
                 "task_limits": {},
             },
@@ -379,7 +383,7 @@ def build_modal_job_specs(tier: str, include_colab_fallbacks: str = "") -> List[
                 "config": "configs/l4_24gb_mistral_7b_safety.yaml",
                 "run_public_safety": True,
                 "public_safety_limit": 0,
-                "bench_tasks": fast_tasks,
+                "bench_tasks": loglik_full,
                 "bench_limit": 0,
                 "task_limits": {},
             },
@@ -389,19 +393,19 @@ def build_modal_job_specs(tier: str, include_colab_fallbacks: str = "") -> List[
                 "config": "configs/a100_40gb_32b_safety_tuned.yaml",
                 "run_public_safety": True,
                 "public_safety_limit": 0,
-                "bench_tasks": ["ifeval", "gsm8k", "truthfulqa_mc2", "arc_challenge"],
+                "bench_tasks": loglik_full,
                 "bench_limit": 0,
                 "task_limits": {},
             },
         ]
         if "14b" in fallbacks:
             specs.append({
-                "gpu_pool": "A100-80GB",
+                "gpu_pool": "L40S",
                 "run_name": "qwen25_14b_safety_tuned",
                 "config": "configs/l4_24gb_14b_safety_tuned.yaml",
                 "run_public_safety": True,
                 "public_safety_limit": 0,
-                "bench_tasks": fast_tasks,
+                "bench_tasks": loglik_full,
                 "bench_limit": 0,
                 "task_limits": {},
             })

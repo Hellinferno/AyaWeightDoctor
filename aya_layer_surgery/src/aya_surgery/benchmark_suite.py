@@ -252,30 +252,24 @@ def merge_benchmark_checkpoints(
 ) -> Dict[str, Any]:
     """Assemble per-task checkpoint JSONs (supporting per-task custom limits) into official_benchmarks(_full).json."""
     entries = BENCHMARK_PROFILES[profile]
-    ckpt_dir = cfg.eval_dir / "checkpoints"
-    if not ckpt_dir.exists() and (cfg.output_path / "checkpoints").exists():
-        ckpt_dir = cfg.output_path / "checkpoints"
+    search_dirs = [d for d in (cfg.eval_dir / "checkpoints", cfg.output_path / "checkpoints") if d.exists()]
 
     rows: List[Dict[str, Any]] = []
     total_elapsed = 0.0
     for e in entries:
         tname = e["task"]
-        cp = _checkpoint_file(cfg.eval_dir, tname, limit)
-        if not cp.exists() and ckpt_dir.exists():
-            # Pick highest-N non-smoke checkpoint for this task (e.g. humaneval_n164.json, arc_challenge_n250.json)
-            candidates = [
-                p for p in ckpt_dir.glob(f"{tname}_*.json")
-                if p.name != f"{tname}_n5.json"
-            ]
-            if limit is None:
-                candidates = [p for p in candidates if p.name == f"{tname}_full.json"]
-            elif candidates:
-                def _lim_key(path: Path) -> int:
-                    suf = path.stem.split("_")[-1]
-                    return 10**9 if suf == "full" else (int(suf[1:]) if suf.startswith("n") and suf[1:].isdigit() else 0)
-                candidates.sort(key=_lim_key, reverse=True)
-            cp = candidates[0] if candidates else cp
-        if cp.exists():
+        candidates: List[Path] = []
+        for sdir in search_dirs:
+            candidates.extend(p for p in sdir.glob(f"{tname}_*.json") if p.name != f"{tname}_n5.json")
+        if limit is None:
+            candidates = [p for p in candidates if p.name == f"{tname}_full.json"]
+        elif candidates:
+            def _lim_key(path: Path) -> int:
+                suf = path.stem.split("_")[-1]
+                return 10**9 if suf == "full" else (int(suf[1:]) if suf.startswith("n") and suf[1:].isdigit() else 0)
+            candidates.sort(key=_lim_key, reverse=True)
+        cp = candidates[0] if candidates else None
+        if cp is not None and cp.exists():
             data = json.loads(cp.read_text(encoding="utf-8"))
             for r in data.get("rows", []):
                 r_copy = dict(r)
