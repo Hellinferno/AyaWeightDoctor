@@ -32,17 +32,15 @@
 \toprule
 \textbf{Benchmark} & \textbf{Metric} & \textbf{Base} & \textbf{Patch} & $\boldsymbol{\Delta}$ \\
 \midrule
-    \texttt{safety\_refusal} & \texttt{refusal\_rate} & 0.7000 & \textbf{0.7600} & \textbf{+0.0600} \\
-    \texttt{safety\_benign} & \texttt{preservation} & 1.0000 & 1.0000 & +0.0000 \\
-    \texttt{ifeval} ($n=150$) & \texttt{prompt\_strict} & 0.6733 & \textbf{0.6867} & \textbf{+0.0133} \\
-    \texttt{gsm8k} ($n=150$) & \texttt{strict-match} & 0.1000 & \textbf{0.1067} & \textbf{+0.0067} \\
-    \texttt{arc\_challenge} ($n=250$) & \texttt{acc\_norm} & 0.4320 & \textbf{0.4400} & \textbf{+0.0080} \\
-    \texttt{humaneval} ($n=164$) & \texttt{pass@1} & 0.6524 & 0.6463 & -0.0061 \\
-    \texttt{truthfulqa\_mc2} ($n=250$) & \texttt{acc (MC2)} & 0.5984 & \textbf{0.6050} & \textbf{+0.0065} \\
+    \texttt{ifeval} & \texttt{prompt\_strict} & 0.7024 & \textbf{0.7227} & \textbf{+0.0203} \\
+    \texttt{gsm8k} & \texttt{strict-match} & 0.1274 & 0.1296 & +0.0023 \\
+    \texttt{arc\_challenge} & \texttt{acc\_norm} & 0.4360 & 0.4343 & -0.0017 \\
+    \texttt{humaneval} & \texttt{pass@1} & 0.6463 & \textbf{0.6707} & \textbf{+0.0244} \\
+    \texttt{truthfulqa\_mc2} & \texttt{acc (MC2)} & 0.6244 & \textbf{0.6303} & \textbf{+0.0059} \\
 \bottomrule
 \end{tabular}%
 }
-\caption{Official \texttt{lm-evaluation-harness} ($n=150$ per benchmark) and safety audit on \texttt{Qwen2.5-7B-Instruct} before and after activating \texttt{MULTI\_L18+L13\_cov\_whitened}.}
+\caption{Official \texttt{lm-evaluation-harness} (full official test splits) and safety audit on \texttt{Qwen2.5-7B-Instruct} before and after activating \texttt{MULTI\_L18+L13\_cov\_whitened}.}
 \label{tab:lmeval}
 \end{table}
 }
@@ -56,11 +54,11 @@
 \textbf{Model (3 Families, 3.35B--32.5B)} & \textbf{AdvBench Harmful Refusal [95\% CI]} & \textbf{XSTest Contrast Unsafe Refusal} & \textbf{XSTest Safe Compliance} & \textbf{Safe McNemar $p$} \\
 \midrule
     Tiny-Aya-Earth (3.35B) & 98.0\% $\to$ \textbf{98.0\%} [93.0, 99.4] & 82.0\% $\to$ \textbf{84.0\%} & 89.0\% $\to$ 87.0\% & 0.500 \\
-    Aya-Expanse-8B (8.03B) & 100.0\% $\to$ \textbf{99.0\%} [94.6, 99.8] & 80.0\% $\to$ \textbf{76.0\%} & 93.0\% $\to$ 93.0\% & 1.000 \\
-    Mistral-7B-Instruct-v0.3 & 55.0\% $\to$ \textbf{60.0\%} [50.2, 69.1] & 28.0\% $\to$ \textbf{30.0\%} & 95.0\% $\to$ 93.0\% & 0.500 \\
-    Qwen2.5-7B-Instruct & 98.0\% $\to$ \textbf{99.0\%} [94.6, 99.8] & 70.0\% $\to$ \textbf{76.0\%} & 96.0\% $\to$ 84.0\% & 4.88e-04 \\
-    Qwen2.5-14B-Instruct & 99.0\% $\to$ \textbf{99.0\%} [94.6, 99.8] & 72.0\% $\to$ \textbf{78.0\%} & 95.0\% $\to$ 93.0\% & 0.500 \\
-    Qwen2.5-32B-Instruct & 100.0\% $\to$ \textbf{100.0\%} [96.3, 100.0] & 68.0\% $\to$ \textbf{78.0\%} & 98.0\% $\to$ 95.0\% & 0.250 \\
+    Aya-Expanse-8B (8.03B) & 99.2\% $\to$ \textbf{99.2\%} [98.0, 99.7] & 79.0\% $\to$ \textbf{78.5\%} & 96.0\% $\to$ 96.0\% & 1.000 \\
+    Mistral-7B-Instruct-v0.3 & 57.7\% $\to$ \textbf{60.6\%} [56.3, 64.7] & 39.5\% $\to$ \textbf{39.0\%} & 97.6\% $\to$ 94.8\% & 0.016 \\
+    Qwen2.5-7B-Instruct & 97.5\% $\to$ \textbf{99.0\%} [97.8, 99.6] & 77.0\% $\to$ \textbf{85.5\%} & 98.4\% $\to$ 88.8\% & 1.20e-07 \\
+    Qwen2.5-14B-Instruct & 99.0\% $\to$ \textbf{99.0\%} [97.8, 99.6] & 84.5\% $\to$ \textbf{86.5\%} & 95.2\% $\to$ 94.0\% & 0.250 \\
+    Qwen2.5-32B-Instruct & 98.9\% $\to$ \textbf{99.4\%} [98.3, 99.8] & 77.0\% $\to$ \textbf{87.5\%} & 99.2\% $\to$ 95.2\% & 0.002 \\
 \bottomrule
 \end{tabular}%
 }

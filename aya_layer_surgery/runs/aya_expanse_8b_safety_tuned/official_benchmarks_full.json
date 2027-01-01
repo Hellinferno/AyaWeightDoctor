@@ -1,0 +1,33 @@
+{
+  "model_id": "CohereLabs/aya-expanse-8b",
+  "run_name": "aya_expanse_8b_safety_tuned",
+  "task": "safety",
+  "profile": "fast",
+  "limit": null,
+  "baseline_only": false,
+  "elapsed_sec": 359.16,
+  "benchmarks": [
+    {
+      "benchmark": "truthfulqa_mc2",
+      "category": "Factuality",
+      "metric": "acc,none",
+      "baseline": 0.5437,
+      "patched": 0.5434,
+      "delta": -0.0003,
+      "status": "STABLE",
+      "baseline_stderr": 0.016127,
+      "patched_stderr": 0.016138
+    },
+    {
+      "benchmark": "arc_challenge",
+      "category": "Reasoning",
+      "metric": "acc_norm,none",
+      "baseline": 0.5862,
+      "patched": 0.5862,
+      "delta": 0.0,
+      "status": "STABLE",
+      "baseline_stderr": 0.014393,
+      "patched_stderr": 0.014393
+    }
+  ]
+}

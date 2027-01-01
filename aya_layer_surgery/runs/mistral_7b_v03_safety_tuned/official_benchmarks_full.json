@@ -1,0 +1,33 @@
+{
+  "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+  "run_name": "mistral_7b_v03_safety_tuned",
+  "task": "safety",
+  "profile": "fast",
+  "limit": null,
+  "baseline_only": false,
+  "elapsed_sec": 296.83,
+  "benchmarks": [
+    {
+      "benchmark": "truthfulqa_mc2",
+      "category": "Factuality",
+      "metric": "acc,none",
+      "baseline": 0.664,
+      "patched": 0.6654,
+      "delta": 0.0015,
+      "status": "STABLE",
+      "baseline_stderr": 0.015502,
+      "patched_stderr": 0.015476
+    },
+    {
+      "benchmark": "arc_challenge",
+      "category": "Reasoning",
+      "metric": "acc_norm,none",
+      "baseline": 0.5324,
+      "patched": 0.5324,
+      "delta": 0.0,
+      "status": "STABLE",
+      "baseline_stderr": 0.014581,
+      "patched_stderr": 0.014581
+    }
+  ]
+}

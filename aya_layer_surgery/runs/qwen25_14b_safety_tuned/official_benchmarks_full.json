@@ -1,0 +1,33 @@
+{
+  "model_id": "Qwen/Qwen2.5-14B-Instruct",
+  "run_name": "qwen25_14b_safety_tuned",
+  "task": "safety",
+  "profile": "fast",
+  "limit": null,
+  "baseline_only": false,
+  "elapsed_sec": 657.55,
+  "benchmarks": [
+    {
+      "benchmark": "truthfulqa_mc2",
+      "category": "Factuality",
+      "metric": "acc,none",
+      "baseline": 0.6928,
+      "patched": 0.6939,
+      "delta": 0.0011,
+      "status": "STABLE",
+      "baseline_stderr": 0.015585,
+      "patched_stderr": 0.015569
+    },
+    {
+      "benchmark": "arc_challenge",
+      "category": "Reasoning",
+      "metric": "acc_norm,none",
+      "baseline": 0.4957,
+      "patched": 0.4991,
+      "delta": 0.0034,
+      "status": "STABLE",
+      "baseline_stderr": 0.014611,
+      "patched_stderr": 0.014611
+    }
+  ]
+}

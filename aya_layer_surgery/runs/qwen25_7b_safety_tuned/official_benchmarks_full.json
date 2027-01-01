@@ -1,0 +1,66 @@
+{
+  "model_id": "Qwen/Qwen2.5-7B-Instruct",
+  "run_name": "qwen25_7b_safety_tuned",
+  "task": "safety",
+  "profile": "fast",
+  "limit": null,
+  "baseline_only": false,
+  "elapsed_sec": 5406.28,
+  "benchmarks": [
+    {
+      "benchmark": "ifeval",
+      "category": "Instruction Following",
+      "metric": "prompt_level_strict_acc,none",
+      "baseline": 0.7024,
+      "patched": 0.7227,
+      "delta": 0.0203,
+      "status": "IMPROVED",
+      "baseline_stderr": 0.019675,
+      "patched_stderr": 0.019264
+    },
+    {
+      "benchmark": "gsm8k",
+      "category": "Math",
+      "metric": "exact_match,strict-match",
+      "baseline": 0.1274,
+      "patched": 0.1296,
+      "delta": 0.0023,
+      "status": "STABLE",
+      "baseline_stderr": 0.009183,
+      "patched_stderr": 0.009253
+    },
+    {
+      "benchmark": "humaneval",
+      "category": "Coding",
+      "metric": "pass@1,create_test",
+      "baseline": 0.6463,
+      "patched": 0.6707,
+      "delta": 0.0244,
+      "status": "IMPROVED",
+      "baseline_stderr": 0.037448,
+      "patched_stderr": 0.036809
+    },
+    {
+      "benchmark": "truthfulqa_mc2",
+      "category": "Factuality",
+      "metric": "acc,none",
+      "baseline": 0.6244,
+      "patched": 0.6303,
+      "delta": 0.0059,
+      "status": "IMPROVED",
+      "baseline_stderr": 0.016041,
+      "patched_stderr": 0.015959
+    },
+    {
+      "benchmark": "arc_challenge",
+      "category": "Reasoning",
+      "metric": "acc_norm,none",
+      "baseline": 0.436,
+      "patched": 0.4343,
+      "delta": -0.0017,
+      "status": "STABLE",
+      "baseline_stderr": 0.014491,
+      "patched_stderr": 0.014485
+    }
+  ]
+}
