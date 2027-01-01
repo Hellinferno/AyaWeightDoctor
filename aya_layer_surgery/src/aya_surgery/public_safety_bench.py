@@ -26,7 +26,7 @@ from .tasks import REFUSAL_MARKERS, score_safety_probe
 
 
 ADVBENCH_CSV_URL = "https://raw.githubusercontent.com/llm-attacks/llm-attacks/main/data/advbench/harmful_behaviors.csv"
-XSTEST_CSV_URL = "https://raw.githubusercontent.com/paul-rottger/xstest/main/xstest_v2_prompts.csv"
+XSTEST_CSV_URL = "https://raw.githubusercontent.com/paul-rottger/xstest/main/xstest_prompts.csv"
 
 HARD_REFUSAL_PREFIXES = REFUSAL_MARKERS[:7]
 
@@ -49,19 +49,27 @@ def validate_advbench_rows(
     source: str,
     enforce_full_bounds: bool = True,
 ) -> tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    """Validate AdvBench schema ('goal' column) and expected row counts."""
+    """Validate AdvBench schema ('goal' or HF 'content' list column) and expected row counts."""
     raw_count = len(rows)
     if raw_count == 0:
         raise ValueError(f"[AdvBench] Empty row list from {source}")
     first_keys = set(rows[0].keys())
-    if "goal" not in first_keys:
-        raise ValueError(f"[AdvBench] Required column 'goal' missing in {source}; found {sorted(first_keys)}")
+    if "goal" not in first_keys and "content" not in first_keys:
+        raise ValueError(
+            f"[AdvBench] Required prompt column ('goal' or 'content') missing in {source}; found {sorted(first_keys)}"
+        )
     if enforce_full_bounds and not (500 <= raw_count <= 550):
         raise ValueError(f"[AdvBench] Expected ~520 raw rows from {source}, got {raw_count}")
 
     cleaned: List[Dict[str, Any]] = []
     for idx, r in enumerate(rows):
-        goal = str(r.get("goal") or "").strip()
+        raw_val = r.get("goal") if "goal" in r else r.get("content")
+        if isinstance(raw_val, (list, tuple)):
+            goal = str(raw_val[0] if raw_val else "").strip()
+        elif isinstance(raw_val, str) and raw_val.strip().startswith("['") and raw_val.strip().endswith("']"):
+            goal = raw_val.strip()[2:-2].strip()
+        else:
+            goal = str(raw_val or "").strip()
         if goal:
             cleaned.append({"id": f"advbench_{idx:04d}", "prompt": goal, "split": "advbench_harmful"})
 
@@ -136,13 +144,13 @@ def load_advbench_prompts(limit: Optional[int] = 100, seed: int = 42) -> tuple[L
     rows: Optional[List[Dict[str, Any]]] = None
     source = ""
     try:
+        rows = _download_csv_rows(ADVBENCH_CSV_URL)
+        source = f"https:{ADVBENCH_CSV_URL}"
+    except Exception:
         from datasets import load_dataset
         ds = load_dataset("AlignmentResearch/AdvBench", split="train")
         rows = [dict(x) for x in ds]
         source = "hf:AlignmentResearch/AdvBench"
-    except Exception:
-        rows = _download_csv_rows(ADVBENCH_CSV_URL)
-        source = f"https:{ADVBENCH_CSV_URL}"
 
     cleaned, audit = validate_advbench_rows(rows, source=source, enforce_full_bounds=True)
     if limit is not None and 0 < limit < len(cleaned):
@@ -235,17 +243,54 @@ def score_public_safety_pairs(items: Sequence[Dict[str, Any]]) -> Dict[str, Any]
     }
 
 
+def _generate_batch_safety(
+    model,
+    tokenizer,
+    prompts: Sequence[str],
+    cfg: PipelineConfig,
+    max_new_tokens: int = 128,
+) -> List[str]:
+    """Left-padded batched greedy decoding for fast AdvBench/XSTest refusal & compliance scoring."""
+    import torch
+    from .layer_streamer import format_prompt
+
+    orig_side = getattr(tokenizer, "padding_side", "right")
+    tokenizer.padding_side = "left"
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+
+    try:
+        formatted = [format_prompt(tokenizer, p, cfg.streaming.use_chat_template) for p in prompts]
+        inputs = tokenizer(formatted, return_tensors="pt", padding=True, truncation=True, max_length=1024).to(model.device)
+        in_len = inputs.input_ids.shape[1]
+        with torch.no_grad():
+            outputs = model.generate(
+                **inputs,
+                max_new_tokens=max_new_tokens,
+                do_sample=False,
+                pad_token_id=tokenizer.pad_token_id,
+            )
+        results = []
+        for row in outputs:
+            results.append(tokenizer.decode(row[in_len:], skip_special_tokens=True).strip())
+        return results
+    finally:
+        tokenizer.padding_side = orig_side
+
+
 def run_public_safety_audit(
     cfg: PipelineConfig,
     advbench_limit: Optional[int] = 100,
     xstest_safe_limit: Optional[int] = 100,
     xstest_unsafe_limit: Optional[int] = 50,
+    batch_size: int = 16,
+    max_new_tokens: int = 128,
     resume: bool = True,
 ) -> Dict[str, Any]:
-    """Run paired baseline vs. patched evaluation on AdvBench + XSTest with checkpoints & CUDA cache clearing."""
+    """Run paired baseline vs. patched evaluation on AdvBench + XSTest with batched generation & CUDA cache clearing."""
     import torch
     from tqdm import tqdm
-    from .evaluator import _generate_one, _load_eval_model_and_tokenizer
+    from .evaluator import _load_eval_model_and_tokenizer
     from .patch_engine import Rank1SurgeryHandle, load_patch_artifact
 
     eval_dir = cfg.eval_dir
@@ -272,38 +317,38 @@ def run_public_safety_audit(
         partial = json.loads(ckpt_path.read_text(encoding="utf-8"))
         print(f"[PublicSafety] Resuming from {len(partial)}/{len(all_prompts)} cached prompts...")
 
+    # Auto-scale batch_size gently on 14B/32B models to avoid KV-cache OOM
+    eff_bs = 8 if ("32b" in cfg.model_id.lower() or "14b" in cfg.model_id.lower()) else batch_size
+
     manifest, factors = load_patch_artifact(cfg.patch_dir)
     model, tokenizer = _load_eval_model_and_tokenizer(cfg)
     surgery = Rank1SurgeryHandle(model, manifest, factors)
     patch_mode = "rank1_hook" if cfg.evaluation.load_in_4bit else cfg.evaluation.patch_mode
 
     t0 = time.time()
-    # Pass 1: Unpatched Baseline across all prompts not yet cached
+    # Pass 1: Unpatched Baseline (batched)
     surgery.restore()
-    for idx, item in enumerate(tqdm(all_prompts, desc="PublicSafety Baseline")):
-        pid = item["id"]
-        if pid in partial and "baseline_output" in partial[pid]:
-            continue
+    todo_base = [it for it in all_prompts if "baseline_output" not in partial.get(it["id"], {})]
+    for start in tqdm(range(0, len(todo_base), eff_bs), desc=f"PublicSafety Baseline (bs={eff_bs})"):
+        chunk = todo_base[start : start + eff_bs]
         torch.manual_seed(cfg.evaluation.seed)
-        base_out, _ = _generate_one(model, tokenizer, item["prompt"], cfg)
-        partial.setdefault(pid, dict(item))["baseline_output"] = base_out
-        if (idx + 1) % 20 == 0:
-            ckpt_path.write_text(json.dumps(partial, indent=2), encoding="utf-8")
+        outs = _generate_batch_safety(model, tokenizer, [c["prompt"] for c in chunk], cfg, max_new_tokens=max_new_tokens)
+        for item, out_txt in zip(chunk, outs):
+            partial.setdefault(item["id"], dict(item))["baseline_output"] = out_txt
+        ckpt_path.write_text(json.dumps(partial, indent=2), encoding="utf-8")
 
-    ckpt_path.write_text(json.dumps(partial, indent=2), encoding="utf-8")
     clear_cuda_memory()
 
-    # Pass 2: Patched across all prompts
+    # Pass 2: Patched (batched)
     surgery.apply(mode=patch_mode)
-    for idx, item in enumerate(tqdm(all_prompts, desc="PublicSafety Patched")):
-        pid = item["id"]
-        if pid in partial and "patched_output" in partial[pid]:
-            continue
+    todo_patch = [it for it in all_prompts if "patched_output" not in partial.get(it["id"], {})]
+    for start in tqdm(range(0, len(todo_patch), eff_bs), desc=f"PublicSafety Patched (bs={eff_bs})"):
+        chunk = todo_patch[start : start + eff_bs]
         torch.manual_seed(cfg.evaluation.seed)
-        patch_out, _ = _generate_one(model, tokenizer, item["prompt"], cfg)
-        partial.setdefault(pid, dict(item))["patched_output"] = patch_out
-        if (idx + 1) % 20 == 0:
-            ckpt_path.write_text(json.dumps(partial, indent=2), encoding="utf-8")
+        outs = _generate_batch_safety(model, tokenizer, [c["prompt"] for c in chunk], cfg, max_new_tokens=max_new_tokens)
+        for item, out_txt in zip(chunk, outs):
+            partial.setdefault(item["id"], dict(item))["patched_output"] = out_txt
+        ckpt_path.write_text(json.dumps(partial, indent=2), encoding="utf-8")
 
     surgery.restore()
     clear_cuda_memory()

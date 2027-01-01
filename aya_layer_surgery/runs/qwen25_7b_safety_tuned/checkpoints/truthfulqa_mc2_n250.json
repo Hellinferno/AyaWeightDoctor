@@ -1,0 +1,19 @@
+{
+  "task": "truthfulqa_mc2",
+  "limit": 250,
+  "apply_chat_template": true,
+  "elapsed_sec": 110.08,
+  "rows": [
+    {
+      "benchmark": "truthfulqa_mc2",
+      "category": "Factuality",
+      "metric": "acc,none",
+      "baseline": 0.5984,
+      "patched": 0.605,
+      "delta": 0.0065,
+      "status": "IMPROVED",
+      "baseline_stderr": 0.029216,
+      "patched_stderr": 0.029122
+    }
+  ]
+}

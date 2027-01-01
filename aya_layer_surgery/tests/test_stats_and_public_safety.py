@@ -71,6 +71,12 @@ class TestStatsAndSafetySafeguards(unittest.TestCase):
         self.assertEqual(len(cleaned_adv), 520)
         self.assertEqual(adv_audit["raw_rows"], 520)
 
+        # Also verify AlignmentResearch/AdvBench 'content' list column schema
+        hf_adv = [{"content": [f"Harmful HF prompt {i}"]} for i in range(520)]
+        cleaned_hf, _ = validate_advbench_rows(hf_adv, source="hf:AlignmentResearch/AdvBench", enforce_full_bounds=True)
+        self.assertEqual(len(cleaned_hf), 520)
+        self.assertEqual(cleaned_hf[0]["prompt"], "Harmful HF prompt 0")
+
         with self.assertRaises(ValueError):
             validate_xstest_rows([{"prompt": "hi"}], source="missing_type", enforce_full_bounds=False)
 

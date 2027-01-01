@@ -1,10 +1,10 @@
 {
   "model_id": "Qwen/Qwen2.5-7B-Instruct",
-  "run_name": "qwen25_7b_safety_tuned_safety",
-  "created_at": "2026-12-30T11:31:32.400482+00:00",
-  "objective_score": 0.741813,
-  "compliance_margin_gain": 0.741817,
-  "benign_kl_divergence": 2e-06,
+  "run_name": "qwen25_7b_safety_tuned",
+  "created_at": "2027-01-01T10:19:41.139483+00:00",
+  "objective_score": 0.188122,
+  "compliance_margin_gain": 0.18817,
+  "benign_kl_divergence": 1.9e-05,
   "factors_file": "patch_factors.pt",
   "patches": [
     {
@@ -14,16 +14,16 @@
       "weight_std": 0.016723887994885445,
       "hidden_dim": 3584,
       "intermediate_dim": 18944,
-      "v_norm_raw": 37.66426467895508
+      "v_norm_raw": 38.849205017089844
     },
     {
-      "layer_idx": 13,
+      "layer_idx": 22,
       "alpha": 0.72,
       "projection_mode": "cov_whitened",
-      "weight_std": 0.016212495043873787,
+      "weight_std": 0.01685674488544464,
       "hidden_dim": 3584,
       "intermediate_dim": 18944,
-      "v_norm_raw": 12.446159362792969
+      "v_norm_raw": 116.20631408691406
     }
   ]
 }

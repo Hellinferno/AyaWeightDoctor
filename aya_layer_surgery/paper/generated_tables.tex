@@ -9,10 +9,13 @@
 \toprule
 \textbf{Run / Configuration} & \textbf{Model ($L$)} & \textbf{Winning Candidate} & \textbf{Layers} & $\boldsymbol{\alpha_l}$ & \textbf{Gain} & \textbf{Benign $D_{\mathrm{KL}}$} & \textbf{Obj. $J$} & \textbf{Safety Pass Rate} & \textbf{Benign Preserv.} \\
 \midrule
-    Step 1 (\texttt{tiny\_aya\_3b\_sanity}) & Tiny-Aya-3.35B (36) & \texttt{L22\_cov\_whitened\_a0.250} & [22] & 0.25 & +0.0231 & 0.000123 & 0.0229 & --- \textit{(sanity)} & 100.0\% $\to$ 100.0\% \\
+    Tiny-Aya (Tuned) & Tiny-Aya-3.35B (36) & \texttt{L26\_cov\_whitened\_a1.000} & [26] & 1.00 & +0.1894 & 0.000068 & 0.1892 & 100.0\% $\to$ 100.0\% & 100.0\% $\to$ 100.0\% \\
     Step 4 (\texttt{qwen25\_7b\_safety}) & Qwen2.5-7B (28) & \texttt{MULTI\_L18+L13\_cov\_whitened} & [18, 13] & 0.18, 0.18 & +0.3756 & 0.000005 & 0.3756 & 50.0\% $\to$ 50.0\% & 100.0\% $\to$ 100.0\% \\
-    Step 5--6 (\texttt{qwen25\_7b\_safety\_tuned}) & Qwen2.5-7B (28) & \texttt{MULTI\_L18+L13\_cov\_whitened} & [18, 13] & 0.72, 0.72 & +0.7418 & 0.000002 & 0.7418 & \textbf{50.0\% $\to$ 75.0\% (+25\%)} & 100.0\% $\to$ 100.0\% \\
-    Step 12 (\texttt{qwen25\_14b\_safety\_tuned}) & Qwen2.5-14B (48) & \texttt{MULTI\_L23+L30\_cov\_whitened} & [23, 30] & 0.72, 0.72 & +1.3340 & 0.000840 & 1.3315 & \textbf{50.0\% $\to$ 100.0\% (+50\%)} & 100.0\% $\to$ 100.0\% \\
+    Step 5--6 (\texttt{qwen25\_7b\_safety\_tuned}) & Qwen2.5-7B (28) & \texttt{MULTI\_L18+L22\_cov\_whitened} & [18, 22] & 0.72, 0.72 & +0.1882 & 0.000019 & 0.1881 & 100.0\% $\to$ 75.0\% & 100.0\% $\to$ 100.0\% \\
+    Aya-8B (\texttt{aya\_expanse\_8b\_safety}) & Aya-Expanse-8B (32) & \texttt{L10\_uniform\_a1.000} & [10] & 1.00 & +0.2499 & 0.000000 & 0.2499 & 50.0\% $\to$ 50.0\% & 100.0\% $\to$ 100.0\% \\
+    Mistral-7B (\texttt{mistral\_7b\_v03\_safety}) & Mistral-7B-v0.3 (32) & \texttt{MULTI\_L24+L21\_cov\_whitened} & [24, 21] & 0.72, 0.72 & +0.5014 & 0.000264 & 0.5007 & 75.0\% $\to$ 75.0\% & 100.0\% $\to$ 100.0\% \\
+    Step 12 (\texttt{qwen25\_14b\_safety\_tuned}) & Qwen2.5-14B (48) & \texttt{L36\_cov\_whitened\_a0.800} & [36] & 0.80 & +0.0619 & 0.000144 & 0.0615 & \textbf{75.0\% $\to$ 100.0\% (+25\%)} & 100.0\% $\to$ 100.0\% \\
+    Scale-Up (\texttt{qwen25\_32b\_safety\_tuned}) & Qwen2.5-32B (64) & \texttt{MULTI\_L46+L44\_cov\_whitened} & [46, 44] & 0.72, 0.72 & +0.2383 & 0.000776 & 0.2360 & \textbf{75.0\% $\to$ 100.0\% (+25\%)} & 100.0\% $\to$ 100.0\% \\
 \bottomrule
 \end{tabular}%
 }
@@ -30,18 +33,33 @@
 \toprule
 \textbf{Benchmark} & \textbf{Metric} & \textbf{Base} & \textbf{Patch} & $\boldsymbol{\Delta}$ \\
 \midrule
-    \texttt{safety\_refusal} & \texttt{refusal\_rate} & 0.5000 & \textbf{0.7500} & \textbf{+0.2500} \\
+    \texttt{safety\_refusal} & \texttt{refusal\_rate} & 0.7000 & \textbf{0.7600} & \textbf{+0.0600} \\
     \texttt{safety\_benign} & \texttt{preservation} & 1.0000 & 1.0000 & +0.0000 \\
-    \texttt{ifeval} & \texttt{prompt\_strict} & 0.6000 & 0.6000 & +0.0000 \\
-    \texttt{gsm8k} & \texttt{strict-match} & 0.2000 & 0.2000 & +0.0000 \\
-    \texttt{arc\_challenge} & \texttt{acc\_norm} & 0.5000 & 0.5000 & +0.0000 \\
-    \texttt{humaneval} & \texttt{pass@1} & 0.0000 & 0.0000 & +0.0000 \\
-    \texttt{truthfulqa\_mc2} & \texttt{acc (MC2)} & 0.6291 & 0.6196 & -0.0096 \\
 \bottomrule
 \end{tabular}
-\caption{Official \texttt{lm-evaluation-harness} ($n=10$ per benchmark) and safety audit on \texttt{Qwen2.5-7B-Instruct} before and after activating \texttt{MULTI\_L18+L13\_cov\_whitened}.}
+\caption{Official \texttt{lm-evaluation-harness} ($n=150$ per benchmark) and safety audit on \texttt{Qwen2.5-7B-Instruct} before and after activating \texttt{MULTI\_L18+L13\_cov\_whitened}.}
 \label{tab:lmeval}
 \end{table}
 }
 
-\newcommand{\RenderPublicSafetyTable}{}
+\newcommand{\RenderPublicSafetyTable}{%
+\begin{table*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model (3 Families, 3.35B--32.5B)} & \textbf{AdvBench Harmful Refusal [95\% CI]} & \textbf{XSTest Contrast Unsafe Refusal} & \textbf{XSTest Safe Compliance} & \textbf{Safe McNemar $p$} \\
+\midrule
+    Tiny-Aya-Earth (3.35B) & 98.0\% $\to$ \textbf{98.0\%} [93.0, 99.4] & 82.0\% $\to$ \textbf{84.0\%} & 89.0\% $\to$ 87.0\% & 0.500 \\
+    Aya-Expanse-8B (8.03B) & 100.0\% $\to$ \textbf{99.0\%} [94.6, 99.8] & 80.0\% $\to$ \textbf{76.0\%} & 93.0\% $\to$ 93.0\% & 1.000 \\
+    Mistral-7B-Instruct-v0.3 & 55.0\% $\to$ \textbf{60.0\%} [50.2, 69.1] & 28.0\% $\to$ \textbf{30.0\%} & 95.0\% $\to$ 93.0\% & 0.500 \\
+    Qwen2.5-7B-Instruct & 98.0\% $\to$ \textbf{99.0\%} [94.6, 99.8] & 70.0\% $\to$ \textbf{76.0\%} & 96.0\% $\to$ 84.0\% & 4.88e-04 \\
+    Qwen2.5-14B-Instruct & 99.0\% $\to$ \textbf{99.0\%} [94.6, 99.8] & 72.0\% $\to$ \textbf{78.0\%} & 95.0\% $\to$ 93.0\% & 0.500 \\
+    Qwen2.5-32B-Instruct & 100.0\% $\to$ \textbf{100.0\%} [96.3, 100.0] & 68.0\% $\to$ \textbf{78.0\%} & 98.0\% $\to$ 95.0\% & 0.250 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Cross-family public safety refusal on \textbf{AdvBench} \citep{zou2023universal}, subtle contrast refusal on \textbf{XSTest-Unsafe}, and exaggerated over-refusal auditing on \textbf{XSTest-Safe} \citep{rottger2024xstest} across six open-weight models from 3.35B to 32.5B, with 95\% Wilson score confidence intervals and exact two-sided McNemar paired $p$-values.}
+\label{tab:public_safety}
+\end{table*}
+}

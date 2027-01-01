@@ -1,0 +1,29 @@
+{
+  "model_id": "Qwen/Qwen2.5-32B-Instruct",
+  "run_name": "qwen25_32b_safety_tuned",
+  "created_at": "2027-01-01T10:38:01.402958+00:00",
+  "objective_score": 0.236006,
+  "compliance_margin_gain": 0.238333,
+  "benign_kl_divergence": 0.000776,
+  "factors_file": "patch_factors.pt",
+  "patches": [
+    {
+      "layer_idx": 46,
+      "alpha": 0.72,
+      "projection_mode": "cov_whitened",
+      "weight_std": 0.02339041605591774,
+      "hidden_dim": 5120,
+      "intermediate_dim": 27648,
+      "v_norm_raw": 193.34844970703125
+    },
+    {
+      "layer_idx": 44,
+      "alpha": 0.72,
+      "projection_mode": "cov_whitened",
+      "weight_std": 0.023196028545498848,
+      "hidden_dim": 5120,
+      "intermediate_dim": 27648,
+      "v_norm_raw": 148.54209899902344
+    }
+  ]
+}

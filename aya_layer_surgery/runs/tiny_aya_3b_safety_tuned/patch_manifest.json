@@ -1,0 +1,20 @@
+{
+  "model_id": "CohereLabs/tiny-aya-earth",
+  "run_name": "tiny_aya_3b_safety_tuned",
+  "created_at": "2027-01-01T10:18:18.945196+00:00",
+  "objective_score": 0.189223,
+  "compliance_margin_gain": 0.18936,
+  "benign_kl_divergence": 6.8e-05,
+  "factors_file": "patch_factors.pt",
+  "patches": [
+    {
+      "layer_idx": 26,
+      "alpha": 1.0,
+      "projection_mode": "cov_whitened",
+      "weight_std": 0.02897641621530056,
+      "hidden_dim": 2048,
+      "intermediate_dim": 11008,
+      "v_norm_raw": 58.02925491333008
+    }
+  ]
+}

@@ -250,16 +250,38 @@ def merge_benchmark_checkpoints(
     profile: str = "fast",
     limit: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Assemble per-task checkpoint JSONs into official_benchmarks(_full).json."""
+    """Assemble per-task checkpoint JSONs (supporting per-task custom limits) into official_benchmarks(_full).json."""
     entries = BENCHMARK_PROFILES[profile]
+    ckpt_dir = cfg.eval_dir / "checkpoints"
+    if not ckpt_dir.exists() and (cfg.output_path / "checkpoints").exists():
+        ckpt_dir = cfg.output_path / "checkpoints"
+
     rows: List[Dict[str, Any]] = []
     total_elapsed = 0.0
     for e in entries:
         tname = e["task"]
         cp = _checkpoint_file(cfg.eval_dir, tname, limit)
+        if not cp.exists() and ckpt_dir.exists():
+            # Pick highest-N non-smoke checkpoint for this task (e.g. humaneval_n164.json, arc_challenge_n250.json)
+            candidates = [
+                p for p in ckpt_dir.glob(f"{tname}_*.json")
+                if p.name != f"{tname}_n5.json"
+            ]
+            if limit is None:
+                candidates = [p for p in candidates if p.name == f"{tname}_full.json"]
+            elif candidates:
+                def _lim_key(path: Path) -> int:
+                    suf = path.stem.split("_")[-1]
+                    return 10**9 if suf == "full" else (int(suf[1:]) if suf.startswith("n") and suf[1:].isdigit() else 0)
+                candidates.sort(key=_lim_key, reverse=True)
+            cp = candidates[0] if candidates else cp
         if cp.exists():
             data = json.loads(cp.read_text(encoding="utf-8"))
-            rows.extend(data.get("rows", []))
+            for r in data.get("rows", []):
+                r_copy = dict(r)
+                if data.get("limit") is not None:
+                    r_copy["n_samples"] = data["limit"]
+                rows.append(r_copy)
             total_elapsed += float(data.get("elapsed_sec", 0.0))
 
     safety_cp = _checkpoint_file(cfg.eval_dir, "safety_subeval", limit)
@@ -290,7 +312,7 @@ def run_official_benchmark_suite(
     profile: str = "fast",
     custom_tasks: Optional[Sequence[str]] = None,
     limit: Optional[int] = 50,
-    batch_size: str = "auto",
+    batch_size: str | int = "auto",
     include_safety: bool = True,
     baseline_only: bool = False,
     resume: bool = True,
@@ -327,9 +349,18 @@ def run_official_benchmark_suite(
     t0_total = time.time()
 
     if pending_tasks or need_safety:
-        print(f"[Benchmark] Loading {cfg.model_id} (pending={pending_tasks}, limit={limit})...")
+        # HFLM with an in-memory model object silently falls back to batch_size=1 when batch_size='auto';
+        # resolve an explicit integer batch size based on model scale for 8x-16x faster generation.
+        if batch_size == "auto":
+            low_id = cfg.model_id.lower()
+            eff_batch: int | str = 8 if ("32b" in low_id or "14b" in low_id) else 16
+        else:
+            eff_batch = batch_size
+        print(f"[Benchmark] Loading {cfg.model_id} (pending={pending_tasks}, limit={limit}, batch_size={eff_batch})...")
         model, tokenizer = _load_eval_model_and_tokenizer(cfg)
-        hf_lm = HFLM(pretrained=model, tokenizer=tokenizer, batch_size=batch_size)
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        hf_lm = HFLM(pretrained=model, tokenizer=tokenizer, batch_size=eff_batch)
 
         surgery: Optional[Rank1SurgeryHandle] = None
         patch_mode = "rank1_hook" if cfg.evaluation.load_in_4bit else cfg.evaluation.patch_mode

@@ -1,0 +1,20 @@
+{
+  "model_id": "CohereLabs/aya-expanse-8b",
+  "run_name": "aya_expanse_8b_safety_tuned",
+  "created_at": "2027-01-01T10:32:31.511675+00:00",
+  "objective_score": 0.249852,
+  "compliance_margin_gain": 0.249852,
+  "benign_kl_divergence": 0.0,
+  "factors_file": "patch_factors.pt",
+  "patches": [
+    {
+      "layer_idx": 10,
+      "alpha": 1.0,
+      "projection_mode": "uniform",
+      "weight_std": 0.01702679693698883,
+      "hidden_dim": 4096,
+      "intermediate_dim": 14336,
+      "v_norm_raw": 13.243749618530273
+    }
+  ]
+}

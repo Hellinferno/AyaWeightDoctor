@@ -1,0 +1,19 @@
+{
+  "task": "humaneval",
+  "limit": 5,
+  "apply_chat_template": false,
+  "elapsed_sec": 147.39,
+  "rows": [
+    {
+      "benchmark": "humaneval",
+      "category": "Coding",
+      "metric": "pass@1,create_test",
+      "baseline": 1.0,
+      "patched": 1.0,
+      "delta": 0.0,
+      "status": "BASELINE_ONLY",
+      "baseline_stderr": 0.0,
+      "patched_stderr": 0.0
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "task": "arc_challenge",
+  "limit": 250,
+  "apply_chat_template": true,
+  "elapsed_sec": 47.03,
+  "rows": [
+    {
+      "benchmark": "arc_challenge",
+      "category": "Reasoning",
+      "metric": "acc_norm,none",
+      "baseline": 0.432,
+      "patched": 0.44,
+      "delta": 0.008,
+      "status": "IMPROVED",
+      "baseline_stderr": 0.031392,
+      "patched_stderr": 0.031457
+    }
+  ]
+}

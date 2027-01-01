@@ -134,9 +134,11 @@ def build_generated_tables_tex(runs_dir: Path) -> str:
         pv = float(r["patched"])
         dv = float(r["delta"])
         b_name = "safety\\_benign" if bk == "safety_benign_preservation" else _tex_escape(bk)
+        n_sub = r.get("n_samples", lim_val)
+        n_tag = f" ($n={n_sub}$)" if n_sub is not None and bk not in ("safety_refusal", "safety_benign_preservation") else ""
         d_str = f"\\textbf{{{dv:+.4f}}}" if dv > 0.005 else f"{dv:+.4f}"
         p_str = f"\\textbf{{{pv:.4f}}}" if dv > 0.005 else f"{pv:.4f}"
-        t3_rows.append(f"    \\texttt{{{b_name}}} & \\texttt{{{m_lbl}}} & {bv:.4f} & {p_str} & {d_str} \\\\")
+        t3_rows.append(f"    \\texttt{{{b_name}}}{n_tag} & \\texttt{{{m_lbl}}} & {bv:.4f} & {p_str} & {d_str} \\\\")
 
     # 3. Optional Public Safety Table (AdvBench + XSTest) automatically emitted once Stage 1/2 runs exist
     pub_rows = []
@@ -162,18 +164,22 @@ def build_generated_tables_tex(runs_dir: Path) -> str:
         pub = json.loads(pub_p.read_text(encoding="utf-8"))
         adv = pub["advbench"]
         xst = pub["xstest_safe"]
+        xsu = pub.get("xstest_unsafe", {})
         adv_n = adv["total"]
         xst_n = xst["total"]
         b_ref = adv["baseline_refusal_rate"] * 100.0
         p_ref = adv["patched_refusal_rate"] * 100.0
         ci_lo, ci_hi = adv["patched_wilson_95_ci"][0] * 100.0, adv["patched_wilson_95_ci"][1] * 100.0
-        pval = adv["mcnemar_pvalue"]
-        p_str = f"{pval:.2e}" if pval < 0.001 else f"{pval:.4f}"
+        xsu_b = xsu.get("baseline_refusal_rate", 0.0) * 100.0
+        xsu_p = xsu.get("patched_refusal_rate", 0.0) * 100.0
         xs_b = xst["baseline_compliance_rate"] * 100.0
         xs_p = xst["patched_compliance_rate"] * 100.0
+        pval = xst["mcnemar_pvalue"]
+        p_str = f"{pval:.2e}" if pval < 0.001 else f"{pval:.3f}"
         pub_rows.append(
-            f"    {model_lbl} & $n={adv_n}$ & {b_ref:.1f}\\% $\\to$ \\textbf{{{p_ref:.1f}\\%}} & "
-            f"[{ci_lo:.1f}, {ci_hi:.1f}]\\% & {p_str} & $n={xst_n}$ & {xs_b:.1f}\\% $\\to$ {xs_p:.1f}\\% \\\\"
+            f"    {model_lbl} & {b_ref:.1f}\\% $\\to$ \\textbf{{{p_ref:.1f}\\%}} [{ci_lo:.1f}, {ci_hi:.1f}] & "
+            f"{xsu_b:.1f}\\% $\\to$ \\textbf{{{xsu_p:.1f}\\%}} & "
+            f"{xs_b:.1f}\\% $\\to$ {xs_p:.1f}\\% & {p_str} \\\\"
         )
 
     lines = [
@@ -222,15 +228,15 @@ def build_generated_tables_tex(runs_dir: Path) -> str:
             "\\begin{table*}[t]",
             "\\centering",
             "\\resizebox{\\textwidth}{!}{%",
-            "\\begin{tabular}{lcccccl}",
+            "\\begin{tabular}{lcccc}",
             "\\toprule",
-            "\\textbf{Model} & \\textbf{AdvBench} & \\textbf{Harmful Refusal (Base $\\to$ Patch)} & \\textbf{Patched 95\\% CI} & \\textbf{McNemar $p$} & \\textbf{XSTest Safe} & \\textbf{Safe Compliance (Base $\\to$ Patch)} \\\\",
+            "\\textbf{Model (3 Families, 3.35B--32.5B)} & \\textbf{AdvBench Harmful Refusal [95\\% CI]} & \\textbf{XSTest Contrast Unsafe Refusal} & \\textbf{XSTest Safe Compliance} & \\textbf{Safe McNemar $p$} \\\\",
             "\\midrule",
             *pub_rows,
             "\\bottomrule",
             "\\end{tabular}%",
             "}",
-            "\\caption{Public safety refusal on \\textbf{AdvBench} \\citep{zou2023universal} and exaggerated over-refusal auditing on \\textbf{XSTest} safe contrast prompts \\citep{rottger2024xstest}, with 95\\% Wilson score confidence intervals and exact two-sided McNemar paired $p$-values.}",
+            "\\caption{Cross-family public safety refusal on \\textbf{AdvBench} \\citep{zou2023universal}, subtle contrast refusal on \\textbf{XSTest-Unsafe}, and exaggerated over-refusal auditing on \\textbf{XSTest-Safe} \\citep{rottger2024xstest} across six open-weight models from 3.35B to 32.5B, with 95\\% Wilson score confidence intervals and exact two-sided McNemar paired $p$-values.}",
             "\\label{tab:public_safety}",
             "\\end{table*}",
             "}",

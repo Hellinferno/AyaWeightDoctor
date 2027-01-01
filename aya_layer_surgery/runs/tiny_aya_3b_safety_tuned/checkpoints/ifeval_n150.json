@@ -1,0 +1,19 @@
+{
+  "task": "ifeval",
+  "limit": 150,
+  "apply_chat_template": true,
+  "elapsed_sec": 6457.63,
+  "rows": [
+    {
+      "benchmark": "ifeval",
+      "category": "Instruction Following",
+      "metric": "prompt_level_strict_acc,none",
+      "baseline": 0.78,
+      "patched": 0.7867,
+      "delta": 0.0067,
+      "status": "IMPROVED",
+      "baseline_stderr": 0.033936,
+      "patched_stderr": 0.033561
+    }
+  ]
+}

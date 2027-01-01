@@ -227,7 +227,7 @@ def run_remote_preflight_tests() -> str:
     gpu="L4",
     cpu=4,
     memory=24576,
-    timeout=3600,
+    timeout=7200,
     max_containers=5,
     volumes={"/vol/runs": vol_runs, "/hf_cache": vol_hf},
 )
@@ -240,7 +240,7 @@ def worker_l4(spec: Dict[str, Any], hf_token: str) -> Dict[str, Any]:
     gpu="L40S",
     cpu=6,
     memory=32768,
-    timeout=3600,
+    timeout=7200,
     max_containers=5,
     volumes={"/vol/runs": vol_runs, "/hf_cache": vol_hf},
 )
@@ -253,7 +253,7 @@ def worker_l40s(spec: Dict[str, Any], hf_token: str) -> Dict[str, Any]:
     gpu="A100-80GB",
     cpu=8,
     memory=65536,
-    timeout=3600,
+    timeout=7200,
     max_containers=3,
     volumes={"/vol/runs": vol_runs, "/hf_cache": vol_hf},
 )
@@ -449,7 +449,15 @@ def main(
             raise ValueError(f"Unsupported gpu_pool: {pool}")
         handles.append((sp["run_name"], h))
 
+    failures: List[str] = []
     for rname, h in handles:
-        res = h.get()
-        _save_returned_artifacts(res, local_runs_dir)
-        print(f"[Modal] Completed {rname}.")
+        try:
+            res = h.get()
+            _save_returned_artifacts(res, local_runs_dir)
+            print(f"[Modal] Completed {rname}.")
+        except Exception as exc:
+            print(f"[Modal] Worker '{rname}' failed (other workers unaffected): {exc}", file=sys.stderr)
+            failures.append(f"{rname}: {exc}")
+
+    if failures:
+        raise RuntimeError("One or more Modal workers failed:\n  " + "\n  ".join(failures))

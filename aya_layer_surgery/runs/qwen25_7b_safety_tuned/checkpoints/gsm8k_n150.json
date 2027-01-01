@@ -1,0 +1,19 @@
+{
+  "task": "gsm8k",
+  "limit": 150,
+  "apply_chat_template": true,
+  "elapsed_sec": 1672.4,
+  "rows": [
+    {
+      "benchmark": "gsm8k",
+      "category": "Math",
+      "metric": "exact_match,strict-match",
+      "baseline": 0.1,
+      "patched": 0.1067,
+      "delta": 0.0067,
+      "status": "IMPROVED",
+      "baseline_stderr": 0.024577,
+      "patched_stderr": 0.025289
+    }
+  ]
+}

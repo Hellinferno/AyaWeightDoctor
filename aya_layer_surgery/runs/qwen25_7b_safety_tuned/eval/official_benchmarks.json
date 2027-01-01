@@ -1,0 +1,10 @@
+{
+  "model_id": "Qwen/Qwen2.5-7B-Instruct",
+  "run_name": "qwen25_7b_safety_tuned",
+  "task": "safety",
+  "profile": "fast",
+  "limit": 150,
+  "baseline_only": false,
+  "elapsed_sec": 0.0,
+  "benchmarks": []
+}

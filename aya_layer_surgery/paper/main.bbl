@@ -1,4 +1,4 @@
-\begin{thebibliography}{19}
+\begin{thebibliography}{22}
 \providecommand{\natexlab}[1]{#1}
 
 \bibitem[{Arditi et~al.(2024)Arditi, Obeso, Syed, Paleka, Panickssery, Gurnee,
@@ -9,6 +9,16 @@ Andy Arditi, Oscar Obeso, Aaquib Syed, Daniel Paleka, Nina Panickssery, Wes
 \newblock In \emph{Advances in Neural Information Processing Systems
   (NeurIPS)}, volume~37.
 \newblock ArXiv:2406.11717.
+
+\bibitem[{Aryabumi et~al.(2024)Aryabumi, Dang, Talupuru, Dash, Cairuz, Lin,
+  Venkitesh, Smith, Marchisio, Ruder, Ozdemir, Kocmi, Ko, Campos, Gomez,
+  Frosst, and Hook}]{aryabumi2024aya23}
+Viraat Aryabumi, John Dang, Dwarak Talupuru, Saurabh Dash, David Cairuz, Hangyu
+  Lin, Bharat Venkitesh, Madeline Smith, Kelly Marchisio, Sebastian Ruder, Acyr
+  Ozdemir, Tom Kocmi, Yannis Ko, Daniel Campos, Aidan Gomez, Nick Frosst, and
+  Sara Hook. 2024.
+\newblock Aya 23: Open weight releases to further multilingual progress.
+\newblock \emph{arXiv preprint arXiv:2405.15032}.
 
 \bibitem[{Bi et~al.(2024)Bi, Huang, Wang, Yang, Zhang, Huang, Mei, Fang, Li,
   Wei, Deng, Sun, Zhang, and Liu}]{bi2024contextdpo}
@@ -61,6 +71,17 @@ Leo Gao, Jonathan Tow, Baber Abbasi, Stella Biderman, Sid Black, Anthony
   others. 2023.
 \newblock A framework for few-shot language model evaluation.
 \newblock Version v0.4.0, doi:10.5281/zenodo.10256836.
+
+\bibitem[{Jiang et~al.(2023)Jiang, Sablayrolles, Mensch, Bamford, Chaplot,
+  Casas, Bressand, Gianna, Lample, Saulnier, Lavaud, Lachaux, Stock, Scao,
+  Lavril, Wang, Lacroix, and El~Sayed}]{jiang2023mistral}
+Albert~Q. Jiang, Alexandre Sablayrolles, Arthur Mensch, Chris Bamford,
+  Devendra~Singh Chaplot, Diego de~las Casas, Florian Bressand, Gianna Gianna,
+  Guillaume Lample, Lucile Saulnier, L{\'e}lio~Renard Lavaud, Marie-Anne
+  Lachaux, Pierre Stock, Teven~Le Scao, Thibaut Lavril, Thomas Wang,
+  Timoth{\'e}e Lacroix, and William El~Sayed. 2023.
+\newblock Mistral 7b.
+\newblock \emph{arXiv preprint arXiv:2310.06825}.
 
 \bibitem[{Lin et~al.(2022)Lin, Hilton, and Evans}]{lin2022truthfulqa}
 Stephanie Lin, Jacob Hilton, and Owain Evans. 2022.
@@ -146,12 +167,20 @@ Jeffrey Zhou, Tianjian Lu, Swaroop Mishra, Siddhartha Brahma, Sujoy Basu,
 \newblock Instruction-following evaluation for large language models.
 \newblock \emph{arXiv preprint arXiv:2311.07911}.
 
-\bibitem[{Zou et~al.(2023)Zou, Phan, Chen, Campbell, Guo, Ren, Pan, Yin,
-  Mazeika, Dombrowski et~al.}]{zou2023repe}
+\bibitem[{Zou et~al.(2023{\natexlab{a}})Zou, Phan, Chen, Campbell, Guo, Ren,
+  Pan, Yin, Mazeika, Dombrowski et~al.}]{zou2023repe}
 Andy Zou, Long Phan, Sarah Chen, James Campbell, Phillip Guo, Richard Ren,
   Alexander Pan, Xuwang Yin, Mantas Mazeika, Ann-Kathrin Dombrowski, et~al.
-  2023.
+  2023{\natexlab{a}}.
 \newblock Representation engineering: A top-down approach to {AI} transparency.
 \newblock \emph{arXiv preprint arXiv:2310.01405}.
+
+\bibitem[{Zou et~al.(2023{\natexlab{b}})Zou, Wang, Carlini, Nasr, Kolter, and
+  Fredrikson}]{zou2023universal}
+Andy Zou, Zifan Wang, Nicholas Carlini, Milad Nasr, J.~Zico Kolter, and Matt
+  Fredrikson. 2023{\natexlab{b}}.
+\newblock Universal and transferable adversarial attacks on aligned language
+  models.
+\newblock \emph{arXiv preprint arXiv:2307.15043}.
 
 \end{thebibliography}
