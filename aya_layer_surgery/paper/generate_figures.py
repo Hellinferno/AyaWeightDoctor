@@ -299,7 +299,7 @@ def generate_fig2_pareto_and_scaling(runs_dir: Path, fig_dir: Path) -> None:
         for bars in (b1, b2, b3):
             for bar in bars:
                 h = bar.get_height()
-                ax2.text(bar.get_x() + bar.get_width() / 2.0, h + 1.5, f"{h:.0f}%", ha="center", va="bottom", fontsize=6.9, fontweight="bold")
+                ax2.text(bar.get_x() + bar.get_width() / 2.0, h + 1.4, f"{h:.0f}", ha="center", va="bottom", fontsize=5.8, fontweight="bold")
         ax2.set_xticks(x)
         ax2.set_xticklabels(labels, fontsize=7.8)
         ax2.set_ylim(0, 116)
