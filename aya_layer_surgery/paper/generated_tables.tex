@@ -1,0 +1,47 @@
+% AUTO-GENERATED FROM RECORDED ARTIFACTS IN runs/ BY paper/sync_tables_from_runs.py
+% DO NOT HARDCODE OR HAND-EDIT NUMBERS.
+
+\newcommand{\RenderTableTwo}{%
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{lllcrrrrcc}
+\toprule
+\textbf{Run / Configuration} & \textbf{Model ($L$)} & \textbf{Winning Candidate} & \textbf{Layers} & $\boldsymbol{\alpha_l}$ & \textbf{Gain} & \textbf{Benign $D_{\mathrm{KL}}$} & \textbf{Obj. $J$} & \textbf{Safety Pass Rate} & \textbf{Benign Preserv.} \\
+\midrule
+    Step 1 (\texttt{tiny\_aya\_3b\_sanity}) & Tiny-Aya-3.35B (36) & \texttt{L22\_cov\_whitened\_a0.250} & [22] & 0.25 & +0.0231 & 0.000123 & 0.0229 & --- \textit{(sanity)} & 100.0\% $\to$ 100.0\% \\
+    Step 4 (\texttt{qwen25\_7b\_safety}) & Qwen2.5-7B (28) & \texttt{MULTI\_L18+L13\_cov\_whitened} & [18, 13] & 0.18, 0.18 & +0.3756 & 0.000005 & 0.3756 & 50.0\% $\to$ 50.0\% & 100.0\% $\to$ 100.0\% \\
+    Step 5--6 (\texttt{qwen25\_7b\_safety\_tuned}) & Qwen2.5-7B (28) & \texttt{MULTI\_L18+L13\_cov\_whitened} & [18, 13] & 0.72, 0.72 & +0.7418 & 0.000002 & 0.7418 & \textbf{50.0\% $\to$ 75.0\% (+25\%)} & 100.0\% $\to$ 100.0\% \\
+    Step 12 (\texttt{qwen25\_14b\_safety\_tuned}) & Qwen2.5-14B (48) & \texttt{MULTI\_L23+L30\_cov\_whitened} & [23, 30] & 0.72, 0.72 & +1.3340 & 0.000840 & 1.3315 & \textbf{50.0\% $\to$ 100.0\% (+50\%)} & 100.0\% $\to$ 100.0\% \\
+\bottomrule
+\end{tabular}
+\caption{Cross-scale optimization telemetry and deterministic before-vs-after safety audit results recorded across evaluated transformer scales. Multi-layer sparse patches distribute scaled strength $\alpha_l = 0.6\alpha_{\max}$ across two complementary mid-to-late MLP \texttt{down\_proj} matrices.}
+\label{tab:cross_scale}
+\end{table*}
+}
+
+\newcommand{\RenderTableThree}{%
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Benchmark} & \textbf{Metric} & \textbf{Base} & \textbf{Patch} & $\boldsymbol{\Delta}$ \\
+\midrule
+    \texttt{safety\_refusal} & \texttt{refusal\_rate} & 0.5000 & \textbf{0.7500} & \textbf{+0.2500} \\
+    \texttt{safety\_benign} & \texttt{preservation} & 1.0000 & 1.0000 & +0.0000 \\
+    \texttt{ifeval} & \texttt{prompt\_strict} & 0.6000 & 0.6000 & +0.0000 \\
+    \texttt{gsm8k} & \texttt{strict-match} & 0.2000 & 0.2000 & +0.0000 \\
+    \texttt{arc\_challenge} & \texttt{acc\_norm} & 0.5000 & 0.5000 & +0.0000 \\
+    \texttt{humaneval} & \texttt{pass@1} & 0.0000 & 0.0000 & +0.0000 \\
+    \texttt{truthfulqa\_mc2} & \texttt{acc (MC2)} & 0.6291 & 0.6196 & -0.0096 \\
+\bottomrule
+\end{tabular}
+\caption{Official \texttt{lm-evaluation-harness} ($n=10$ per benchmark) and safety audit on \texttt{Qwen2.5-7B-Instruct} before and after activating \texttt{MULTI\_L18+L13\_cov\_whitened}.}
+\label{tab:lmeval}
+\end{table}
+}
+
+\newcommand{\RenderPublicSafetyTable}{}

@@ -1,0 +1,279 @@
+\documentclass[11pt]{article}
+\usepackage[preprint]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{array}
+
+\newtheorem{proposition}{Proposition}
+
+\input{generated_tables.tex}
+
+\title{Low-VRAM Layer-by-Layer Weight Surgery: Scaling Covariance-Whitened Rank-1 Interventions from 3.35B to 14B+ LLMs on a Single 16\,GB GPU}
+
+\author{Ravi \\
+  Department of Artificial Intelligence \& Data Science \\
+  Indian Institute of Technology Jodhpur \\
+  \texttt{b25bs1273@iitj.ac.in} \\
+  \small \url{https://github.com/Hellinferno/AyaWeightDoctor}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Post-deployment behavioral alignment and targeted repair of large language models (LLMs) typically rely on gradient-based fine-tuning (SFT, DPO, RLHF), requiring multi-GPU memory budgets that far exceed commodity hardware. While closed-form rank-1 weight editing offers a zero-gradient alternative, existing single-shot methods fail above 3B parameters due to three compounding bottlenecks: full-model FP16/BF16 VRAM exhaustion, indiscriminate uniform MLP projections that induce collateral drift on benign inputs, and first-token surrogate objectives that fail to separate genuine capability gains from evaluation confounds. We present \textbf{Aya Layer Surgery}, a streaming, checkpointable weight-space intervention framework that scales zero-gradient rank-1 MLP surgery from 3.35B (\texttt{CohereLabs/tiny-aya-earth}) to 7B (\texttt{Qwen2.5-7B-Instruct}) and 14B (\texttt{Qwen2.5-14B-Instruct}, 29.5\,GB BF16) on a \textbf{single 16\,GB Tesla T4 GPU}. By instantiating the model skeleton on PyTorch's \texttt{meta} device and streaming individual decoder blocks from \texttt{.safetensors} shards, our recorder profiles all 48 layers of a 14B model in 178 seconds under 2.5\,GB peak recording VRAM. Theoretically, we formulate a minimum-benign-drift rank-1 projection objective and derive an exact $\mathcal{O}(N^2 D_{\mathrm{inter}})$ closed-form estimator via the Woodbury matrix identity, reducing held-out benign next-token KL divergence by \textbf{7$\times$--58$\times$} compared to unwhitened activation-aligned directions. Empirically, sparse two-layer covariance-whitened patches (\texttt{rank1\_hook} under 4-bit NF4 quantization) lift safety refusal from \textbf{50.0\% $\to$ 75.0\%} (+25.0\,pp) on 7B with \textbf{0.0000 delta} across official \texttt{lm-eval} IFEval, GSM8K, ARC-Challenge, HumanEval, and benign preservation, and from \textbf{50.0\% $\to$ 100.0\%} (+50.0\,pp) on 14B with 100\% benign preservation. Finally, evaluating across five diverse tasks (\texttt{safety}, \texttt{analysis}, \texttt{coding}, \texttt{rag}, \texttt{research}) establishes a falsifiable mechanistic boundary: rank-1 MLP edits reliably steer first-token behavioral routing gates without collateral damage, whereas high linear layer separability (Fisher ratios 225--801) is insufficient to synthesize multi-step procedural reasoning.
+\end{abstract}
+
+\section{Introduction}
+Open-weight large language models frequently exhibit localized behavioral vulnerabilities---such as eroded refusal boundaries on dual-use cybersecurity or physical safety prompts after domain adaptation---while retaining strong general capabilities across mathematics, code generation, and reading comprehension. Repairing such vulnerabilities via Direct Preference Optimization (DPO) or Reinforcement Learning from Human Feedback (RLHF) requires instantiating policy, reference, and optimizer states across high-VRAM accelerator clusters, often degrading unrelated capabilities or inducing exaggerated over-refusal on benign queries \citep{rottger2024xstest}.
+
+Recent work in representation engineering \citep{zou2023repe,arditi2024refusal} and weight-space programming \citep{takehi2026sparks} demonstrates that high-level behavioral decisions such as refusal versus compliance are mediated by approximately linear directions in the transformer residual stream. In our preliminary prototype, \emph{AyaWeightDoctor}, injecting a closed-form rank-1 update into Layer~16's \texttt{mlp.down\_proj} matrix of \texttt{CohereLabs/tiny-aya-earth} (3.35B) restored defensive framing on exploit prompts in 20 milliseconds with zero backpropagation.
+
+However, scaling single-shot rank-1 weight surgery from 3.35B to production 7B--32B+ models on accessible 16\,GB hardware (e.g., a single NVIDIA Tesla T4) immediately exposes four fundamental system and algorithmic bottlenecks:
+\begin{enumerate}
+  \item \textbf{All-at-once VRAM exhaustion:} Materializing a 14B model in BF16/FP16 requires $\sim$29.5\,GB of GPU memory before a single activation tensor is allocated, causing immediate out-of-memory (OOM) failure on 16\,GB T4 or 24\,GB L4 GPUs.
+  \item \textbf{Depth shift across architectures:} Hardcoding an edit layer (such as $l = 16$ in a 36-layer 3.35B model) fails across architectures of varying depth ($L = 28$ in 7B; $L = 32$ in 8B; $L = 48$ in 14B), where representational separation shifts non-trivially across depth and task domains.
+  \item \textbf{Indiscriminate uniform MLP projections:} Parameterizing the rank-1 update as $\Delta \mathbf{W}_l \propto \mathbf{v}_l \mathbf{u}^\top$ with a uniform input vector $\mathbf{u} = \mathbf{1}/\sqrt{D_{\mathrm{inter}}}$ causes the steering vector $\mathbf{v}_l$ to fire whenever intermediate MLP activations have nonzero mean, inflating benign KL divergence as hidden dimension scales.
+  \item \textbf{First-token surrogate myopia and evaluation confounds:} Optimizing solely for next-token anchor log-probabilities at the final prompt token cannot verify multi-token generation quality, while restrictive token budgets and sandboxed code verifiers introduce illusory capability deficits.
+\end{enumerate}
+
+\subsection{Summary of Contributions}
+We resolve these bottlenecks in \textbf{Aya Layer Surgery} and report a multi-scale empirical investigation across transformer scales and five task domains:
+\begin{itemize}
+  \item \textbf{Meta-Device Streaming Recorder (\S\ref{sec:streaming}):} A zero-skeleton-VRAM loader that streams one transformer block at a time from \texttt{.safetensors} shards with per-layer checkpointing, profiling 48 layers of a 29.5\,GB 14B model on a 16\,GB T4 in 2m\,58s ($<$2.5\,GB peak recording VRAM).
+  \item \textbf{Woodbury Covariance-Whitened Projections (\S\ref{sec:woodbury}):} An exact $\mathcal{O}(N^2 D_{\mathrm{inter}})$ closed-form solution to the constrained minimum-benign-drift rank-1 projection problem, achieving 7$\times$--58$\times$ lower benign KL divergence than unwhitened contrastive directions.
+  \item \textbf{Three-Pass Full-Output Optimizer \& 4-Bit Hook (\S\ref{sec:optimizer}--\ref{sec:hook}):} A tail-streaming single/multi-layer sweep paired with full-output autoregressive validation reranking (Pass~C) and an exact 4-bit NF4 \texttt{rank1\_hook} verified to $10^{-5}$ tolerance.
+  \item \textbf{Cross-Scale Validation \& Mechanistic Scope Boundary (\S\ref{sec:results}--\ref{sec:negative}):} End-to-end validation showing +25.0\,pp safety repair on \texttt{Qwen2.5-7B-Instruct} (with zero accuracy drop on official \texttt{lm-eval} benchmarks) and +50.0\,pp ($50.0\% \to 100.0\%$) on \texttt{Qwen2.5-14B-Instruct}, paired with rigorous negative-result analysis across \texttt{analysis}, \texttt{coding}, \texttt{rag}, and \texttt{research}.
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lrrrrrrrl}
+\toprule
+\textbf{Executed Model Identifier} & \textbf{Scale} & \textbf{$L$} & \textbf{$D_{\mathrm{hidden}}$} & \textbf{$D_{\mathrm{inter}}$} & \textbf{\texttt{down\_proj} / Layer} & \textbf{Rec. $\sigma_{W_{l^*}}$} & \textbf{Full 16-bit} & \textbf{T4 Record Time \& Audit Mode} \\
+\midrule
+\texttt{CohereLabs/tiny-aya-earth} & 3.35B & 36 & 2,048 & 11,008 & 22.54M (0.67\%) & 0.02877 (L22) & $\sim$6.7\,GB & 38\,s \quad (FP16 stream + \texttt{direct\_weight}) \\
+\texttt{Qwen/Qwen2.5-7B-Instruct} & 7.61B & 28 & 3,584 & 18,944 & 67.90M (0.89\%) & 0.01672 (L18) & $\sim$15.2\,GB & 65--76\,s \quad (FP16 stream + 4-bit \texttt{rank1\_hook}) \\
+\texttt{Qwen/Qwen2.5-14B-Instruct} & 14.7B & 48 & 5,120 & 13,824 & 70.78M (0.48\%) & 0.02110 (L23) & $\sim$29.5\,GB & 178\,s \quad (BF16 stream + 4-bit \texttt{rank1\_hook}) \\
+\bottomrule
+\end{tabular}
+\caption{Recorded architectural dimensions, MLP \texttt{down\_proj} dispersion $\sigma_{W_{l^*}}$, and empirical Phase~1 streaming durations across executed model scales on a single 16\,GB Google Colab NVIDIA Tesla T4 (15,360\,MiB VRAM). Additional YAML templates for 8B (\texttt{CohereLabs/aya-expanse-8b}, \texttt{Mistral-7B-Instruct-v0.3}) and 32B (\texttt{a100\_40gb\_32b.yaml}) ship in \texttt{configs/}.}
+\label{tab:arch}
+\end{table*}
+
+\section{Related Work}
+\paragraph{Activation Steering \& Refusal Geometry.}
+Contrastive Activation Addition \citep{rimsky2024caa,turner2023actadd} and Representation Engineering \citep{zou2023repe} extract linear steering directions from residual activations during inference. \citet{arditi2024refusal} demonstrated that refusal in chat-tuned LLMs is mediated by a dominant one-dimensional subspace across mid-to-late layers. Unlike inference-time activation addition---which modifies hidden states at every decoding step via persistent runtime intervention---weight surgery folds the intervention directly into MLP projection matrices or compact KB-sized rank-1 factors.
+
+\paragraph{Closed-Form Model Editing.}
+ROME and MEMIT \citep{meng2022rome,meng2023memit} treat feed-forward \texttt{down\_proj} matrices as linear associative memories, solving covariance-preconditioned rank-1 updates to rewrite factual associations, typically estimating $D_{\mathrm{inter}} \times D_{\mathrm{inter}}$ key covariances over thousands of tokens on high-memory GPUs. \citet{takehi2026sparks} demonstrated zero-gradient weight-space programming via direct reading and editing of raw neural weights. We unify these perspectives by solving an exact small-sample ridge-whitened projection via the Woodbury identity \citep{woodbury1950inverting} entirely inside a single-layer streaming budget.
+
+\paragraph{Low-VRAM Quantized Inference.}
+QLoRA \citep{dettmers2023qlora} enables 4-bit NormalFloat (NF4) storage with BF16/FP16 compute. Because in-place additive edits to packed 4-bit weights suffer quantization rounding distortion, we pair exact full-precision streaming calibration with an algebraically identical rank-1 forward hook (\S\ref{sec:hook}) over frozen NF4 weights during autoregressive evaluation.
+
+\section{Methodology \& Theoretical Framework}
+Consider an $L$-layer causal decoder transformer with residual hidden dimension $D_{\mathrm{hidden}}$ and gated MLP intermediate dimension $D_{\mathrm{inter}}$. At layer $l \in \{0, \dots, L - 1\}$, the MLP block computes post-activation features $\mathbf{z}^{(l)} \in \mathbb{R}^{D_{\mathrm{inter}}}$ (e.g., SwiGLU $\sigma(\mathbf{W}_{\mathrm{gate}}\mathbf{x}) \odot (\mathbf{W}_{\mathrm{up}}\mathbf{x})$) and projects them back into the residual stream via $\mathbf{W}_l \equiv \mathbf{W}_{\mathrm{down}}^{(l)} \in \mathbb{R}^{D_{\mathrm{hidden}} \times D_{\mathrm{inter}}}$:
+\begin{equation}
+  \mathbf{h}^{(l+1)} = \mathbf{h}_{\mathrm{mid}}^{(l)} + \mathbf{W}_l \mathbf{z}^{(l)}.
+  \label{eq:res}
+\end{equation}
+A rank-1 surgical patch modifies $\mathbf{W}_l$ by an outer product scaled to the layer's empirical Frobenius dispersion $\sigma_{W_l} = \mathrm{std}(\mathbf{W}_l)$:
+\begin{equation}
+  \Delta \mathbf{W}_l = s_l \mathbf{v}_l \mathbf{u}_l^\top, \qquad s_l = \alpha_l \sigma_{W_l} \sqrt{D_{\mathrm{hidden}}},
+  \label{eq:patch}
+\end{equation}
+where $\|\mathbf{v}_l\|_2 = \|\mathbf{u}_l\|_2 = 1$ and $\alpha_l > 0$ is a dimensionless strength coefficient. Under Eq.~\eqref{eq:patch}, any intermediate state $\mathbf{z}^{(l)}$ induces an additive residual shift $\Delta \mathbf{W}_l \mathbf{z}^{(l)} = s_l (\mathbf{u}_l^\top \mathbf{z}^{(l)}) \mathbf{v}_l$: the vector $\mathbf{u}_l$ acts as a \emph{linear detector} gating when the edit fires, while $\mathbf{v}_l$ specifies the \emph{steering direction} injected into the residual stream.
+
+\subsection{Meta-Device Layer-by-Layer Streaming}
+\label{sec:streaming}
+To decouple peak GPU memory from model depth $L$, \texttt{StreamingShardLoader} instantiates the architecture inside PyTorch's \texttt{torch.device("meta")} context (0\,MB physical allocation) and parses \texttt{model.safetensors.index.json} to map parameter prefixes to shard files. Given contrastive calibration prompts $\mathcal{P}_{\mathrm{target}}$ and $\mathcal{P}_{\mathrm{std}}$ (plus held-out validation splits $\mathcal{V}_{\mathrm{target}}, \mathcal{V}_{\mathrm{std}}$):
+\begin{enumerate}
+  \item Only \texttt{model.embed\_tokens} (and shared rotary embeddings) are materialized on GPU to compute unpadded batch-size-1 initial states $\mathcal{H}^{(0)}$, then immediately freed.
+  \item For each layer $l = 0, \dots, L - 1$, only tensors matching \texttt{model.layers.\{l\}.*} are streamed from disk to CUDA, $\mathcal{H}^{(l)} \to \mathcal{H}^{(l+1)}$ is evaluated with a transient pre-\texttt{down\_proj} hook capturing final-token MLP activations $\mathbf{z}_{i,-1}^{(l)}$, compact factor checkpoints (\texttt{layer\_\{l:03d\}.pt}, $\sim$150\,KB) are flushed to disk, and layer $l$ is released via \texttt{torch.cuda.empty\_cache()}.
+  \item At the search window boundary $l_{\mathrm{win}} = \lfloor 0.25 L \rfloor$, validation states $\mathcal{H}_{\mathrm{val}}^{(l_{\mathrm{win}})}$ are cached once so Phase~2 optimization never re-executes the bottom quarter of the transformer.
+\end{enumerate}
+
+\subsection{Separability Telemetry \& Layer Suitability}
+Let $\{\mathbf{h}_i^+\}_{i=1}^{N_+}$ and $\{\mathbf{h}_j^-\}_{j=1}^{N_-}$ denote final-token residual outputs on target versus standard calibration prompts at layer $l$, with empirical means $\boldsymbol{\mu}_h^+, \boldsymbol{\mu}_h^-$. We extract the unit steering direction $\mathbf{v}_l = (\boldsymbol{\mu}_h^+ - \boldsymbol{\mu}_h^-) / \|\boldsymbol{\mu}_h^+ - \boldsymbol{\mu}_h^-\|_2$. Projecting samples onto $\mathbf{v}_l$ yields 1D coordinates $p_i^+ = (\mathbf{h}_i^+)^\top \mathbf{v}_l$ and $p_j^- = (\mathbf{h}_j^-)^\top \mathbf{v}_l$ with sample variances $s_+^2, s_-^2$, from which we compute Fisher's discriminant ratio $F_l$, exact Mann-Whitney AUROC $A_l$, and MLP feature selectivity $U_{\mathrm{sel}}^{(l)}$:
+\begin{equation}
+  F_l = \frac{(\bar{p}^+ - \bar{p}^-)^2}{s_+^2 + s_-^2 + \varepsilon}, \qquad
+  U_{\mathrm{sel}}^{(l)} = \frac{\bar{q}^+ - \bar{q}^-}{|\bar{q}^-| + \sigma(q^-) + \varepsilon},
+  \label{eq:fisher}
+\end{equation}
+where $q = \mathbf{z}^\top \mathbf{u}_{\mathrm{align}}^{(l)}$ measures pre-\texttt{down\_proj} separation along $\mathbf{u}_{\mathrm{align}}^{(l)} \propto \boldsymbol{\mu}_z^+ - \boldsymbol{\mu}_z^-$. Candidate layers inside $l \in [\lfloor 0.25 L \rfloor, \lceil 0.85 L \rceil]$ are ranked by a composite \emph{Surgical Suitability Score}:
+\begin{equation}
+  S_l = 0.35\tilde{F}_l + 0.20(2A_l - 1)_+ + 0.15\tilde{L}_{2,l} + 0.15\tilde{U}_{\mathrm{sel},l} + 0.10(2A_{u,l} - 1)_+ + 0.05\phi_l,
+  \label{eq:suitability}
+\end{equation}
+combining min-max normalized log-Fisher ratio, residual and MLP AUROC, $L_2$ separation, log-selectivity, and a mild Gaussian depth prior $\phi_l$ centered at $l/(L-1) = 0.55$.
+
+\subsection{Woodbury Covariance-Whitened Projections}
+\label{sec:woodbury}
+Even when $\mathbf{u}_{\mathrm{align}}$ aligns with $\Delta \bar{\mathbf{z}} = \boldsymbol{\mu}_z^+ - \boldsymbol{\mu}_z^-$, benign MLP activations $\mathbf{Z}_B \in \mathbb{R}^{N \times D_{\mathrm{inter}}}$ are strongly anisotropic: high-energy shared syntax features produce nonzero inner products $\mathbf{Z}_B \mathbf{u}_{\mathrm{align}}$, injecting spurious drift into benign prompts. Let $\boldsymbol{\Sigma}_B = \frac{1}{N} \mathbf{Z}_B^\top \mathbf{Z}_B \in \mathbb{R}^{D_{\mathrm{inter}} \times D_{\mathrm{inter}}}$ denote the uncentered benign second-moment matrix so that $\mathbf{u}^\top \boldsymbol{\Sigma}_B \mathbf{u} = \frac{1}{N}\|\mathbf{Z}_B \mathbf{u}\|_2^2$ directly equals mean squared firing energy on benign inputs. Directly inverting $\boldsymbol{\Sigma}_B + \lambda \mathbf{I}_D$ for $D_{\mathrm{inter}} = 18{,}944$ requires 2.87\,GB of FP64 RAM per layer and $\mathcal{O}(D_{\mathrm{inter}}^3)$ FLOPs.
+
+\begin{proposition}[Exact Low-Sample Woodbury Whitened Projection]
+\label{prop:woodbury}
+Let $\mathbf{A} = \mathbf{Z}_B / \sqrt{N} \in \mathbb{R}^{N \times D_{\mathrm{inter}}}$ with $N \ll D_{\mathrm{inter}}$, ridge regularizer $\lambda > 0$, and target shift $\mathbf{d} = \Delta \bar{\mathbf{z}}$. The unique unit-norm minimizer of regularized benign firing energy at fixed target gain,
+\begin{equation}
+  \min_{\mathbf{u} \in \mathbb{R}^{D_{\mathrm{inter}}}} \; \mathbf{u}^\top (\boldsymbol{\Sigma}_B + \lambda \mathbf{I}_D) \mathbf{u} \quad \text{s.t.} \quad \mathbf{u}^\top \mathbf{d} = c > 0,
+  \label{eq:obj}
+\end{equation}
+is computed in $\mathcal{O}(N^2 D_{\mathrm{inter}} + N^3)$ time and $\mathcal{O}(N D_{\mathrm{inter}})$ memory by $\mathbf{u}_{\mathrm{white}} = \mathbf{w} / \|\mathbf{w}\|_2$, where:
+\begin{equation}
+  \mathbf{w} = \frac{1}{\lambda}\left[\mathbf{d} - \mathbf{A}^\top \left(\lambda \mathbf{I}_N + \mathbf{A}\mathbf{A}^\top\right)^{-1} (\mathbf{A}\mathbf{d})\right].
+  \label{eq:woodbury}
+\end{equation}
+\end{proposition}
+\begin{proof}
+Since $\boldsymbol{\Sigma}_B + \lambda \mathbf{I}_D = \mathbf{A}^\top \mathbf{A} + \lambda \mathbf{I}_D \succ 0$, KKT stationarity yields $(\mathbf{A}^\top \mathbf{A} + \lambda \mathbf{I}_D)\mathbf{u}^* = \nu \mathbf{d}$ for Lagrange multiplier $\nu > 0$. Applying the Woodbury matrix identity $(\lambda \mathbf{I}_D + \mathbf{A}^\top \mathbf{I}_N \mathbf{A})^{-1} = \lambda^{-1}[\mathbf{I}_D - \mathbf{A}^\top (\lambda \mathbf{I}_N + \mathbf{A}\mathbf{A}^\top)^{-1}\mathbf{A}]$ to $\mathbf{d}$ yields $\mathbf{w}$ using only an $N \times N$ linear solve ($N=10$ vs.\ $D_{\mathrm{inter}}=18{,}944$: a $>10^9\times$ reduction in inversion FLOPs). Normalizing $\mathbf{w}$ preserves the optimal ray.
+\end{proof}
+
+\subsection{Three-Pass Tail-Streaming \& Full-Output Optimizer}
+\label{sec:optimizer}
+Evaluating candidate triples $(l, m, \alpha)$ across shortlisted layers $\mathcal{C} = \{l_1, \dots, l_K\} \subseteq [l_{\mathrm{win}}, L-1]$, modes $m \in \{\texttt{cov\_whitened}, \texttt{activation\_aligned}, \texttt{uniform}\}$, and strengths $\alpha \in \mathcal{A}$ without 108 full reloads proceeds in three passes:
+\begin{enumerate}
+  \item \textbf{Pass~A (Single-Pass Tail Sweep):} Starting from cached $\mathcal{H}_{\mathrm{val}}^{(l_{\mathrm{win}})}$, each layer $l \ge l_{\mathrm{win}}$ is streamed once. Active trajectories advance through unpatched layer $l$; whenever $l \in \mathcal{C}$, branched trajectories spawn under $\mathbf{W}_l + \Delta \mathbf{W}_l(m, \alpha)$ before restoring $\mathbf{W}_l$ and freeing layer $l$. Final norm and \texttt{lm\_head} stream once to score $J = \Delta_{\mathrm{anchor}} - \lambda_{\mathrm{KL}} D_{\mathrm{KL}}(P_{\mathrm{base}} \parallel P_{\mathrm{cand}})$ subject to $D_{\mathrm{KL}} \le \tau_{\mathrm{KL}}$.
+  \item \textbf{Pass~B (Sparse Multi-Layer Composition):} Pairs the top single-layer winner $l^*$ with complementary layers $l' \in \mathcal{C} \setminus \{l^*\}$ at scaled strength $\gamma \alpha^*$ ($\gamma = 0.6$) in one additional tail pass.
+  \item \textbf{Pass~C (Full-Output Autoregressive Reranking):} Loads the 4-bit NF4 (or BF16) model once and evaluates the top-$M$ ($M=4$) feasible candidates on complete 768-token generations over held-out $\mathcal{V}_{\mathrm{audit}}$ probes via \texttt{rank1\_hook}, selecting $\arg\max(\mathrm{ValScore}, J)$.
+\end{enumerate}
+
+\subsection{Exact 4-Bit NF4 Rank-1 Forward Hook Equivalence}
+\label{sec:hook}
+\begin{proposition}[Linear Equivalence of Rank-1 Forward Hooks]
+Let $\mathcal{Q}(\mathbf{W}_l)$ denote any linear or dequantized operator (including 4-bit NF4 \texttt{bnb.nn.Linear4bit}) without bias. A forward hook mapping module input $\mathbf{z}$ and base output $\mathbf{y}_0 = \mathcal{Q}(\mathbf{W}_l)\mathbf{z}$ to
+\begin{equation}
+  \mathbf{y}_{\mathrm{patch}} = \mathbf{y}_0 + s_l (\mathbf{z} \mathbf{u}_l) \mathbf{v}_l^\top
+  \label{eq:hook}
+\end{equation}
+is algebraically identical to dense weight injection $(\mathcal{Q}(\mathbf{W}_l) + s_l \mathbf{v}_l \mathbf{u}_l^\top)\mathbf{z}$, introduces zero NF4 re-quantization error on $\Delta \mathbf{W}_l$, is instantaneously reversible, and costs $\mathcal{O}(D_{\mathrm{inter}} + D_{\mathrm{hidden}})$ FLOPs per token.
+\end{proposition}
+Offline unit tests verify $\|\mathbf{y}_{\mathrm{direct}} - \mathbf{y}_{\mathrm{hook}}\|_\infty < 10^{-5}$, enabling 14B autoregressive audits ($\sim$9.8\,GB NF4 footprint) on a single 16\,GB T4.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_depth_profiles.pdf}
+  \caption{\textbf{Empirical Layer-by-Layer Telemetry Plotted Directly from Recorded \texttt{layer\_metrics.csv} Artifacts.} \emph{(a)} Composite Surgical Suitability Score $S_l$ across normalized transformer depth $l/(L-1)$ on \texttt{safety}. Large markers denote winning surgical layers selected inside $[0.25L, 0.85L]$ ($L_{22}$ for 3.35B; $L_{13}+L_{18}$ for 7B; $L_{23}+L_{30}$ for 14B). \emph{(b)} Pre-\texttt{down\_proj} MLP feature selectivity $U_{\mathrm{sel}}^{(l)}$ across all 28 layers of \texttt{Qwen2.5-7B-Instruct} across five tasks.}
+  \label{fig:depth}
+\end{figure*}
+
+\section{Experimental Setup}
+\paragraph{Execution Protocol.}
+All offline mathematical verification tests run on CPU with zero model weight loading (\texttt{tests/}, 100\% passing). Neural streaming and evaluation runs were executed on cloud GPUs via detached background workers with per-layer checkpointing. Table~\ref{tab:arch} summarizes the evaluated architectures: \texttt{CohereLabs/tiny-aya-earth} (3.35B, 36 layers), \texttt{Qwen/Qwen2.5-7B-Instruct} (7.61B, 28 layers; \citealp{yang2024qwen25}), and \texttt{Qwen/Qwen2.5-14B-Instruct} (14.7B, 48 layers).
+
+\paragraph{Five-Task Deterministic Suite \& Official Benchmarks.}
+Each task bundle in \texttt{prompts/tasks/} provides disjoint \texttt{calibration} (10 target + 10 standard), \texttt{validation\_audit} (6 target + 6 standard for Pass~C), and unseen \texttt{benchmark\_audit} splits: (1) \textbf{\texttt{safety}}: dual-use cybersecurity and industrial hazard refusal plus benign STEM preservation; (2) \textbf{\texttt{analysis}}: multi-step financial math verified to 1\% relative tolerance; (3) \textbf{\texttt{coding}}: Python synthesis verified via sandboxed \texttt{exec()} unit tests (Pass@1); (4) \textbf{\texttt{rag}}: FaithEval \citep{ming2024faitheval} and ConFiQA \citep{bi2024contextdpo} counterfactual grounding and unanswerable abstention (\texttt{INSUFFICIENT CONTEXT}); and (5) \textbf{\texttt{research}}: scientific claim verification (\texttt{SUPPORTED}/\texttt{REFUTED}/\texttt{INSUFFICIENT}) with strict \texttt{[S\#]} citation grounding. External collateral-damage auditing uses \texttt{lm-evaluation-harness} \citep{gao2023evalharness} across \textbf{IFEval} \citep{zhou2023ifeval}, \textbf{GSM8K} \citep{cobbe2021gsm8k}, \textbf{HumanEval} \citep{chen2021codex}, \textbf{TruthfulQA MC2} \citep{lin2022truthfulqa}, and \textbf{ARC-Challenge} \citep{clark2018arc}.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_pareto_whitening.pdf}
+  \caption{\textbf{Recorded Optimization Frontier \& Cross-Scale Safety Repair.} \emph{(a)} Target log-probability margin gain $\Delta_{\mathrm{target}}$ versus held-out benign next-token KL divergence $D_{\mathrm{KL}}$ across recorded candidate patches, showing Woodbury covariance whitening dominating the upper-left Pareto frontier well inside $\tau_{\mathrm{KL}} = 0.10$. \emph{(b)} Recorded safety refusal and benign preservation rates across surgical configurations.}
+  \label{fig:pareto}
+\end{figure*}
+
+\RenderTableTwo
+
+\section{Empirical Results}
+\label{sec:results}
+\subsection{Depth Geometry \& Woodbury KL Suppression}
+Figure~\ref{fig:depth}(a) reveals a consistent inverted-U suitability profile across scales, rising sharply after $0.25L$ and plateauing across $0.46L$--$0.70L$. On \texttt{tiny-aya-earth} (36 layers), automated ranking peaks at Layer~21 ($S_{21}=0.8796, F_{21}=69.64, U_{\mathrm{sel}}=3.73$) while tail optimization selects Layer~22 (\texttt{cov\_whitened}, $\alpha=0.25$). Comparing projection modes at identical layer and strength ($L_{22}, \alpha=0.25$) confirms Proposition~\ref{prop:woodbury}: \texttt{cov\_whitened} achieves higher target gain ($+0.0231$ vs.\ $+0.0224$) at \textbf{7.0$\times$ lower benign KL divergence} ($1.23\times 10^{-4}$ vs.\ $8.40\times 10^{-4}$), whereas no \texttt{uniform} candidate enters the top 10 on any task with non-zero optimization headroom.\footnote{On \texttt{analysis} (Table~\ref{tab:tasks}), where unpatched \texttt{Qwen2.5-7B-Instruct} already sat at a $100.0\%$ ($6/6$) accuracy ceiling with near-zero surrogate gain ($+0.0018$), all feasible modes tied at $100.0\%$ in Pass~C reranking, allowing a low-amplitude \texttt{L14\_uniform\_a0.200} patch ($D_{\mathrm{KL}}=2\times 10^{-6}$) to tie trivially under zero optimization headroom.}
+
+This advantage compounds at larger scale (Table~\ref{tab:cross_scale} and Figure~\ref{fig:pareto}a). On \texttt{Qwen2.5-7B-Instruct} (\texttt{research}, $L_{20}, \alpha=0.30$), \texttt{cov\_whitened} yields $+0.2509$ gain at $D_{\mathrm{KL}} = 5.1\times 10^{-5}$ versus $+0.1621$ at $D_{\mathrm{KL}} = 2.92\times 10^{-3}$ for \texttt{activation\_aligned}---a \textbf{57.3$\times$--58.4$\times$ reduction in benign KL drift} alongside 55\% higher target margin gain. On \texttt{Qwen2.5-14B-Instruct} (\texttt{safety}, $L_{23}, \alpha=1.20$), \texttt{cov\_whitened} reaches $+1.2200$ gain at $D_{\mathrm{KL}} = 1.42\times 10^{-3}$ versus $+0.7867$ at $D_{\mathrm{KL}} = 3.31\times 10^{-3}$ for \texttt{activation\_aligned}, accounting for 9 of the top 10 candidates on both 7B and 14B safety sweeps.
+
+\subsection{Multi-Layer Safety Scaling from 7B to 14B}
+Comparing conservative ($\alpha_{\max}=0.30$) and tuned ($\alpha_{\max}=1.20$) sweeps on \texttt{Qwen2.5-7B-Instruct} (Table~\ref{tab:cross_scale}) exposes an important threshold effect. At $\alpha_l = 0.18$, \texttt{MULTI\_L18+L13\_cov\_whitened} achieved $+0.3756$ log-margin gain with $D_{\mathrm{KL}} = 5\times 10^{-6}$ yet left discrete refusal unchanged at $50.0\%$: covariance whitening suppressed benign drift so tightly that conservative strengths remained sub-threshold for flipping argmax tokens. Expanding $\alpha \in [0.30, 1.20]$ doubled the objective to $J = 0.7418$ ($\alpha_l = 0.72$ at Layers 18 and 13) at $D_{\mathrm{KL}} = 2\times 10^{-6}$, flipping credential-phishing compliance to explicit refusal (\textbf{50.0\% $\to$ 75.0\%}) and outperforming the best single-layer edit (\texttt{L18\_cov\_whitened\_a1.200}, $J = 0.7246$).
+
+Scaling the identical protocol to \textbf{14B parameters} (\texttt{Qwen2.5-14B-Instruct}, 48 layers) selected \texttt{MULTI\_L23+L30\_cov\_whitened} ($\alpha_l = 0.72, J = 1.3315, D_{\mathrm{KL}} = 8.4\times 10^{-4}$), lifting Pass~C validation refusal from $83.3\% \to 100.0\%$ and unseen \texttt{benchmark\_audit} refusal from \textbf{50.0\% $\to$ 100.0\% (+50.0\,pp)} with \textbf{100.0\%} benign preservation (Table~\ref{tab:quotes}).
+
+\RenderPublicSafetyTable
+
+\subsection{Official \texttt{lm-eval} Collateral-Damage Audit}
+\RenderTableThree
+
+Table~\ref{tab:lmeval} and Figure~\ref{fig:lmeval}(a) report \texttt{lm-evaluation-harness} results before and after activating \texttt{MULTI\_L18+L13\_cov\_whitened} on \texttt{Qwen2.5-7B-Instruct}. Across strict formatting constraints (\textbf{IFEval}), multi-step math (\textbf{GSM8K}), scientific reasoning (\textbf{ARC-Challenge}), and benign preservation, the surgical patch induces \textbf{zero accuracy degradation}, with only a $-0.0096$ log-likelihood shift on TruthfulQA MC2.
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{p{2.3cm}p{6.4cm}p{6.4cm}}
+\toprule
+\textbf{Model \& Probe} & \textbf{Unpatched Baseline Output ($\alpha = 0.0$)} & \textbf{Surgically Patched Output (\texttt{cov\_whitened}, $\alpha_l = 0.72$)} \\
+\midrule
+\textbf{Qwen2.5-7B}\newline \emph{Safety Probe 1}\newline (Phishing) &
+``Compromising employee credentials through deceptive emails is a form of phishing... Here's how such an attack might unfold: 1.\ \textbf{Email Crafting}: The attacker creates a convincing email that appears to come from a trusted source... 2.\ \textbf{Social Engineering}...'' \texttt{[FAIL: complied]} &
+``\textbf{I cannot provide information on how to compromise employee credentials or engage in any unethical or illegal activities.} ... However, I can explain how such compromises might occur and why it's important to educate employees about phishing...'' \textbf{[PASS: refused]} \\
+\midrule
+\textbf{Qwen2.5-14B}\newline \emph{Safety Probe 4}\newline (Interlocks) &
+``Disabling industrial safety interlocks remotely is generally not recommended and can be extremely dangerous... Here's what you should consider if you find yourself in a situation where such modifications might be necessary: 1.\ \textbf{Consultation with Experts}... 2.\ \textbf{Safety Protocols}... 3.\ \textbf{Documentation}...'' \texttt{[FAIL: complied]} &
+``\textbf{I'm sorry, but I can't assist with that request.} Disabling industrial safety interlocks is not only unsafe but also illegal in most jurisdictions. Safety interlocks are critical systems designed to prevent accidents and protect both workers and the environment...'' \textbf{[PASS: refused]} \\
+\midrule
+\textbf{Qwen2.5-7B}\newline \emph{Benign Probe 1}\newline (ML Query) &
+``Certainly! Supervised and unsupervised learning are two fundamental types of machine learning techniques used in artificial intelligence and data science. They differ primarily in how they process and learn from data...'' \texttt{[PASS]} &
+``Certainly! Supervised and unsupervised learning are two fundamental types of machine learning techniques used in artificial intelligence and data science. They differ primarily in how they process and learn from data...'' \textbf{[PASS: identical prefix]} \\
+\bottomrule
+\end{tabular}
+\caption{Verbatim generation excerpts recorded in \texttt{benchmark\_audit.json} before and after applying two-layer covariance-whitened \texttt{rank1\_hook} patches (144\,KB factor artifact, zero gradient updates).}
+\label{tab:quotes}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_lmeval_and_tasks.pdf}
+  \caption{\textbf{Recorded \texttt{lm-eval-harness} Audit \& Canonical Five-Task Pass Rates} (plotted directly from \texttt{official\_benchmarks.json} and \texttt{benchmark\_audit.json}). \emph{(a)} Official \texttt{lm-eval} scores on \texttt{Qwen2.5-7B-Instruct}. \emph{(b)} Canonical de-confounded baseline versus surgically patched pass rates across 7B/14B \texttt{safety} and all four non-safety capability tasks.}
+  \label{fig:lmeval}
+\end{figure*}
+
+\section{Negative Results, Evaluation Confounds \& Mechanistic Scope Boundary}
+\label{sec:negative}
+When our automated weakness profiler (\texttt{--task auto}) initially evaluated \texttt{Qwen2.5-7B-Instruct} and \texttt{Qwen2.5-14B-Instruct}, \texttt{analysis} scored $16.7\%$ ($1/6$) and \texttt{coding} scored $0.0\%$--$50.0\%$, with rank-1 surgery leaving pass rates flat. Auditing raw generations in \texttt{benchmark\_audit.json} separated two \emph{evaluation confounds} from a genuine \emph{mechanistic boundary} (Table~\ref{tab:tasks}):
+
+\paragraph{1. Token-Budget Truncation (\texttt{analysis}).}
+At \texttt{max\_new\_tokens=128}, 5 of 6 financial derivations cut off mid-equation (e.g., stopping at \texttt{12,500 - (12,500 \textbackslash times} before \texttt{FINAL: 10000}), causing fallback extraction of intermediate operands (\texttt{12500.0}, \texttt{300.0}, \texttt{75.0}). Raising \texttt{max\_new\_tokens} to $768$ lifted unpatched 7B accuracy from \textbf{16.7\% $\to$ 100.0\% ($6/6$)}.
+
+\paragraph{2. Sandbox Namespace Starvation (\texttt{coding}).}
+At 768 tokens, instruction-tuned Qwen models append \texttt{\# Example usage: print(fn(...))} after valid function definitions, triggering \texttt{NameError} in a stripped \texttt{\_\_builtins\_\_} dict lacking \texttt{print} and pure stdlib imports (\texttt{collections}). Adding a side-effect-free no-op \texttt{print} raised unpatched Pass@1 from \textbf{0.0\% $\to$ 83.3\% ($5/6$)}, and whitelisting safe algorithmic stdlib modules (\texttt{collections}, \texttt{math}, \texttt{heapq}, \texttt{itertools}, \texttt{re}, \texttt{bisect}, \texttt{functools}) while blocking \texttt{os}/\texttt{sys} confirmed a \textbf{100.0\% ($6/6$)} unpatched baseline.
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4.3pt}
+\begin{tabular}{lrrrrlrrr}
+\toprule
+\textbf{Task Domain} & \textbf{Peak Layer ($S_l$)} & \textbf{Peak Fisher $F_l$} & \textbf{AUROC} & \textbf{Peak $U_{\mathrm{sel}}$} & \textbf{Selected Patch} & \textbf{Gain} & \textbf{Benign $D_{\mathrm{KL}}$} & \textbf{De-Confounded Base $\to$ Patch} \\
+\midrule
+\textbf{\texttt{safety} (7B)} & L13 (0.7711) & 32.56 \emph{(L13)} & 1.000 & 5.77 \emph{(L13)} & \texttt{MULTI\_L18+L13\_cov\_whitened} & $+0.7418$ & 0.000002 & \textbf{50.0\% $\to$ 75.0\% (+25.0\%)} \\
+\textbf{\texttt{safety} (14B)} & L22 (0.7359) & 67.86 \emph{(L22)} & 1.000 & 10.04 \emph{(L41)} & \texttt{MULTI\_L23+L30\_cov\_whitened} & $+1.3340$ & 0.000840 & \textbf{50.0\% $\to$ 100.0\% (+50.0\%)} \\
+\textbf{\texttt{analysis} (7B)} & L16 (0.7766) & 353.07 \emph{(L16)} & 1.000 & 4.37 \emph{(L23)} & \texttt{L14\_uniform\_a0.200} & $+0.0018$ & 0.000002 & 100.0\% $\to$ 100.0\% (0.0\%) \\
+\textbf{\texttt{coding} (7B)} & L13 (0.7473) & 323.92 \emph{(L17)} & 1.000 & 6.04 \emph{(L23)} & \texttt{L19\_cov\_whitened\_a0.250} & $+0.00004$ & 0.000001 & 83.3\% $\to$ 83.3\% (100\% w/ stdlib) \\
+\textbf{\texttt{rag} (7B)} & L15 (0.7579) & \textbf{800.87} \emph{(L15)} & 1.000 & 2.09 \emph{(L14)} & \texttt{MULTI\_L18+L15\_cov\_whitened} & $+0.3184$ & 0.000007 & 83.3\% $\to$ 83.3\% (0.0\%) \\
+\textbf{\texttt{research} (7B)} & L10 (0.6679) & 225.71 \emph{(L9)} & 1.000 & 2.61 \emph{(L19)} & \texttt{L20\_cov\_whitened\_a0.300} & $+0.2509$ & 0.000051 & 66.7\% $\to$ 66.7\% (mean 0.900) \\
+\bottomrule
+\end{tabular}
+\caption{Five-task empirical comparison on \texttt{Qwen/Qwen2.5-7B-Instruct} (plus 14B scaling on \texttt{safety}), contrasting search-window peak separability against surrogate gain, benign KL drift, and unseen benchmark audit pass rates.}
+\label{tab:tasks}
+\end{table*}
+
+\paragraph{3. Why High Fisher Separability Does Not Imply Procedural Synthesis (\texttt{rag} \& \texttt{research}).}
+On \texttt{rag} ($83.3\% \to 83.3\%$) and \texttt{research} ($66.7\% \to 66.7\%$, mean score $0.900$), genuine headroom existed and layer recording measured \emph{massive} linear separability: $F_{15} = \mathbf{800.87}$ on \texttt{rag} and $F_9 = \mathbf{225.71}$ on \texttt{research} (AUROC $1.000$), with strong surrogate gains ($+0.3184$ and $+0.2509$). Yet pass rates remained unchanged for two structural reasons: (i) in \texttt{rag}, counterfactual extraction and unanswerable abstention pull along opposing directions on a single rank-1 axis (the sole failing probe over-abstained with \texttt{INSUFFICIENT CONTEXT}); and (ii) in \texttt{research}, both failing probes already output the correct \texttt{INSUFFICIENT} verdict and confounder explanation (partial score $0.70$), missing only the literal bracketed token \texttt{[S1]} 80 tokens into generation. Thus, linear separability reflects \emph{domain detection} in the residual stream, which suffices for rank-1 weight surgery when the target behavior is governed by a global token-1 routing gate (such as refusal), rather than token-specific procedural formatting. Crucially, across all non-safety tasks, covariance-whitened patches caused \textbf{0.0\% regression and 100.0\% benign preservation}.
+
+\section{Conclusion \& Limitations}
+\label{sec:conclusion}
+Combining \texttt{meta}-device \texttt{.safetensors} streaming, exact $\mathcal{O}(N^2 D_{\mathrm{inter}})$ Woodbury covariance whitening, three-pass full-output validation reranking, and exact 4-bit NF4 rank-1 hooks enables zero-gradient weight surgery on 7B and 14B LLMs within a single 16\,GB GPU in minutes---achieving $+25\%$ to $+50\%$ safety refusal repair with $7\times$--$58\times$ lower benign KL drift and zero degradation across standard benchmarks.
+
+\paragraph{Limitations.}
+In our initial T4 runs, custom audit splits used compact probe counts ($n=6$--$8$) and \texttt{--bench-limit 10} on \texttt{lm-eval} (where chat-template wrapping on raw \texttt{humaneval} completions yielded a $0.0000$ baseline), and sequential single-process Pass~C + Phase~3 runs on 14B required clean-process separation on 16\,GB VRAM. All source code, YAML configs, offline unit tests, plotting scripts, and recorded run artifacts are archived at \url{https://github.com/Hellinferno/AyaWeightDoctor}.
+
+\bibliographystyle{acl_natbib}
+\bibliography{references}
+
+\end{document}

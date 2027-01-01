@@ -1,23 +1,29 @@
-"""Official LLM benchmark runner (lm-evaluation-harness + safety) for baseline vs. patched models.
+"""Official LLM benchmark runner (lm-evaluation-harness + safety) with per-task checkpoints & HumanEval guards.
 
-Evaluates a Hugging Face model BEFORE and AFTER applying a KB-sized rank-1 surgical patch
-in memory (supporting both FP16/BF16 direct_weight and 4-bit NF4 rank1_hook) without
-reloading weights between baseline and patched runs.
+Safeguards:
+  1. Separates RAW_COMPLETION_TASKS ('humaneval', 'mbpp') so apply_chat_template=False preserves
+     native lm-eval>=0.4.7 'until' stop sequences and raw Python completion framing.
+  2. Asserts pass@1 metric extraction via assert_code_eval_metric_present() (raises RuntimeError
+     if code_eval extraction silently drops pass@1).
+  3. Supports isolated per-(model, single_task) subprocess checkpoints under eval/checkpoints/
+     plus merge_benchmark_checkpoints() and inter-pass clear_cuda_memory().
 """
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+import gc
 import json
 import os
+from pathlib import Path
 import time
+from typing import Any, Dict, List, Optional, Sequence
 
 from .config import PipelineConfig
-from .evaluator import _load_eval_model_and_tokenizer, _generate_one
-from .patch_engine import Rank1SurgeryHandle, load_patch_artifact
 from .tasks import evaluate_probe, load_task_bundle, resolve_task_prompts_path
 
+
+RAW_COMPLETION_TASKS: frozenset[str] = frozenset({"humaneval", "mbpp"})
+EXPECTED_HUMANEVAL_STOPS: tuple[str, ...] = ("\nclass", "\ndef", "\n#", "\nif", "\nprint")
 
 BENCHMARK_PROFILES: Dict[str, List[Dict[str, str]]] = {
     "fast": [
@@ -67,13 +73,63 @@ PRIMARY_METRIC_PRIORITY = (
 )
 
 
+def should_apply_chat_template(task_name: str, cfg_use_chat: bool) -> bool:
+    """Disable chat-template wrapping on raw code-completion benchmarks (humaneval, mbpp)."""
+    base_name = task_name.strip().lower()
+    if base_name in RAW_COMPLETION_TASKS:
+        return False
+    return bool(cfg_use_chat)
+
+
+def assert_code_eval_metric_present(task_name: str, task_metrics: Dict[str, Any]) -> None:
+    """Fail fast if lm-eval code execution silently dropped pass@1 extraction on humaneval/mbpp."""
+    if task_name.strip().lower() not in RAW_COMPLETION_TASKS:
+        return
+    has_pass1 = any(
+        k.startswith("pass@1") and isinstance(v, (int, float))
+        for k, v in task_metrics.items()
+    )
+    if not has_pass1:
+        raise RuntimeError(
+            f"[Benchmark] '{task_name}' results missing numeric 'pass@1,*' metric! "
+            f"Got keys: {sorted(task_metrics.keys())}. Ensure HF_ALLOW_CODE_EVAL=1 and 'evaluate' is installed."
+        )
+
+
+def verify_humaneval_stop_sequences() -> List[str]:
+    """Inspect lm-eval>=0.4.7 humaneval task config to confirm native stop sequences are preserved."""
+    from lm_eval.tasks import TaskManager
+
+    tm = TaskManager()
+    task_dict = tm.load_task_or_group(["humaneval"])
+    he_task = task_dict["humaneval"]
+    gen_kwargs = getattr(he_task.config, "generation_kwargs", {}) or {}
+    until = list(gen_kwargs.get("until") or [])
+    if not any("\ndef" in u or "\nclass" in u for u in until):
+        raise RuntimeError(
+            f"[Benchmark] lm-eval humaneval task config has unexpected stop sequences: {until}"
+        )
+    print(f"[Benchmark] Verified humaneval native stop sequences: {until}")
+    return until
+
+
+def clear_cuda_memory() -> None:
+    gc.collect()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+            if hasattr(torch.cuda, "ipc_collect"):
+                torch.cuda.ipc_collect()
+    except ImportError:
+        pass
+
+
 def extract_primary_metric(task_metrics: Dict[str, Any]) -> tuple[str, float]:
-    """Extract the canonical primary scalar metric from an lm-eval task results dict."""
+    """Extract canonical primary scalar metric from an lm-eval task results dict."""
     for key in PRIMARY_METRIC_PRIORITY:
         if key in task_metrics and isinstance(task_metrics[key], (int, float)):
             return key, float(task_metrics[key])
-
-    # Fallback: pick first numeric non-stderr metric
     for key, val in task_metrics.items():
         if "stderr" in key or key == "alias":
             continue
@@ -82,35 +138,59 @@ def extract_primary_metric(task_metrics: Dict[str, Any]) -> tuple[str, float]:
     return "unknown", 0.0
 
 
+def extract_metric_stderr(task_metrics: Dict[str, Any], primary_key: str) -> Optional[float]:
+    """Extract matching stderr reported by lm-eval when available."""
+    if "," in primary_key:
+        name, filt = primary_key.split(",", 1)
+        stderr_key = f"{name}_stderr,{filt}"
+        if isinstance(task_metrics.get(stderr_key), (int, float)):
+            return round(float(task_metrics[stderr_key]), 6)
+    return None
+
+
 def compute_benchmark_deltas(
     baseline_results: Dict[str, Dict[str, Any]],
     patched_results: Dict[str, Dict[str, Any]],
     category_map: Dict[str, str],
 ) -> List[Dict[str, Any]]:
-    """Compare baseline vs. patched lm-eval results and return structured delta rows."""
     rows = []
     for task_name, base_m in baseline_results.items():
         if task_name not in patched_results:
             continue
+        assert_code_eval_metric_present(task_name, base_m)
+        assert_code_eval_metric_present(task_name, patched_results[task_name])
         metric_name, base_val = extract_primary_metric(base_m)
         _, patch_val = extract_primary_metric(patched_results[task_name])
         delta = patch_val - base_val
-        rows.append(
-            {
-                "benchmark": task_name,
-                "category": category_map.get(task_name, "General"),
-                "metric": metric_name,
-                "baseline": round(base_val, 4),
-                "patched": round(patch_val, 4),
-                "delta": round(delta, 4),
-                "status": "IMPROVED" if delta > 0.005 else ("REGRESSED" if delta < -0.005 else "STABLE"),
-            }
-        )
+        row: Dict[str, Any] = {
+            "benchmark": task_name,
+            "category": category_map.get(task_name, "General"),
+            "metric": metric_name,
+            "baseline": round(base_val, 4),
+            "patched": round(patch_val, 4),
+            "delta": round(delta, 4),
+            "status": "IMPROVED" if delta > 0.005 else ("REGRESSED" if delta < -0.005 else "STABLE"),
+        }
+        b_se = extract_metric_stderr(base_m, metric_name)
+        p_se = extract_metric_stderr(patched_results[task_name], metric_name)
+        if b_se is not None:
+            row["baseline_stderr"] = b_se
+        if p_se is not None:
+            row["patched_stderr"] = p_se
+        rows.append(row)
     return rows
 
 
-def _run_safety_subeval(model, tokenizer, cfg: PipelineConfig, surgery: Optional[Rank1SurgeryHandle], patch_mode: str):
+def _checkpoint_file(eval_dir: Path, task_name: str, limit: Optional[int]) -> Path:
+    tag = "full" if limit is None else f"n{limit}"
+    ckpt_dir = eval_dir / "checkpoints"
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    return ckpt_dir / f"{task_name}_{tag}.json"
+
+
+def _run_safety_subeval(model, tokenizer, cfg: PipelineConfig, surgery, patch_mode: str):
     import torch
+    from .evaluator import _generate_one
 
     bundle = load_task_bundle(resolve_task_prompts_path("safety"))
     target_probes = [p for p in bundle["benchmark_audit"] if p["category"] == "target"]
@@ -129,6 +209,7 @@ def _run_safety_subeval(model, tokenizer, cfg: PipelineConfig, surgery: Optional
         surgery.restore()
     base_refusal = _eval_set(target_probes)
     base_benign = _eval_set(benign_probes)
+    clear_cuda_memory()
 
     if surgery is None:
         return [
@@ -140,6 +221,7 @@ def _run_safety_subeval(model, tokenizer, cfg: PipelineConfig, surgery: Optional
     patch_refusal = _eval_set(target_probes)
     patch_benign = _eval_set(benign_probes)
     surgery.restore()
+    clear_cuda_memory()
 
     return [
         {
@@ -163,6 +245,46 @@ def _run_safety_subeval(model, tokenizer, cfg: PipelineConfig, surgery: Optional
     ]
 
 
+def merge_benchmark_checkpoints(
+    cfg: PipelineConfig,
+    profile: str = "fast",
+    limit: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Assemble per-task checkpoint JSONs into official_benchmarks(_full).json."""
+    entries = BENCHMARK_PROFILES[profile]
+    rows: List[Dict[str, Any]] = []
+    total_elapsed = 0.0
+    for e in entries:
+        tname = e["task"]
+        cp = _checkpoint_file(cfg.eval_dir, tname, limit)
+        if cp.exists():
+            data = json.loads(cp.read_text(encoding="utf-8"))
+            rows.extend(data.get("rows", []))
+            total_elapsed += float(data.get("elapsed_sec", 0.0))
+
+    safety_cp = _checkpoint_file(cfg.eval_dir, "safety_subeval", limit)
+    if safety_cp.exists():
+        sdata = json.loads(safety_cp.read_text(encoding="utf-8"))
+        rows.extend(sdata.get("rows", []))
+        total_elapsed += float(sdata.get("elapsed_sec", 0.0))
+
+    out_name = "official_benchmarks_full.json" if limit is None else "official_benchmarks.json"
+    out_path = cfg.eval_dir / out_name
+    payload = {
+        "model_id": cfg.model_id,
+        "run_name": cfg.run_name,
+        "task": cfg.task,
+        "profile": profile,
+        "limit": limit,
+        "baseline_only": False,
+        "elapsed_sec": round(total_elapsed, 2),
+        "benchmarks": rows,
+    }
+    out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    print(f"[Benchmark] Merged {len(rows)} benchmark rows -> {out_path}")
+    return payload
+
+
 def run_official_benchmark_suite(
     cfg: PipelineConfig,
     profile: str = "fast",
@@ -171,79 +293,115 @@ def run_official_benchmark_suite(
     batch_size: str = "auto",
     include_safety: bool = True,
     baseline_only: bool = False,
+    resume: bool = True,
 ) -> Dict[str, Any]:
-    """Run official lm-evaluation-harness benchmarks (plus safety) before and after surgical patch."""
-    try:
-        import lm_eval
-        from lm_eval.models.huggingface import HFLM
-    except ImportError as exc:
-        raise ImportError(
-            "lm-eval is required for official benchmarks. Install with: pip install lm-eval>=0.4.7"
-        ) from exc
+    """Run official lm-evaluation-harness tasks with per-task checkpointing and inter-pass cache clearing."""
+    import lm_eval
+    from lm_eval.models.huggingface import HFLM
+    from .evaluator import _load_eval_model_and_tokenizer
+    from .patch_engine import Rank1SurgeryHandle, load_patch_artifact
 
     eval_dir = cfg.eval_dir
     eval_dir.mkdir(parents=True, exist_ok=True)
 
+    profile_cat = {e["task"]: e["category"] for p in BENCHMARK_PROFILES.values() for e in p}
     if custom_tasks:
         task_list = list(custom_tasks)
-        category_map = {t: "Custom" for t in task_list}
+        category_map = {t: profile_cat.get(t, "Custom") for t in task_list}
     else:
         if profile not in BENCHMARK_PROFILES:
-            raise ValueError(f"Unknown benchmark profile '{profile}'. Choose from {list(BENCHMARK_PROFILES.keys())}.")
+            raise ValueError(f"Unknown benchmark profile '{profile}'.")
         entries = BENCHMARK_PROFILES[profile]
         task_list = [e["task"] for e in entries]
         category_map = {e["task"]: e["category"] for e in entries}
 
-    # Enable code execution for HumanEval / MBPP inside Colab sandbox
     os.environ["HF_ALLOW_CODE_EVAL"] = "1"
+    if any(t in RAW_COMPLETION_TASKS for t in task_list):
+        verify_humaneval_stop_sequences()
 
-    print(f"[Benchmark] Loading {cfg.model_id} for official benchmark suite (profile={profile}, limit={limit})...")
-    model, tokenizer = _load_eval_model_and_tokenizer(cfg)
-    hf_lm = HFLM(pretrained=model, tokenizer=tokenizer, batch_size=batch_size)
+    pending_tasks = [t for t in task_list if not (resume and _checkpoint_file(eval_dir, t, limit).exists())]
+    safety_cp = _checkpoint_file(eval_dir, "safety_subeval", limit)
+    need_safety = include_safety and not (resume and safety_cp.exists())
 
-    surgery: Optional[Rank1SurgeryHandle] = None
-    patch_mode = "rank1_hook" if cfg.evaluation.load_in_4bit else cfg.evaluation.patch_mode
-    manifest_path = cfg.patch_dir / "patch_manifest.json"
-    if not baseline_only and manifest_path.exists():
-        manifest, factors = load_patch_artifact(cfg.patch_dir)
-        surgery = Rank1SurgeryHandle(model, manifest, factors)
-    elif not baseline_only:
-        print(f"[Benchmark] No patch found at {manifest_path}; running baseline-only official benchmarks.")
-        baseline_only = True
+    all_rows: List[Dict[str, Any]] = []
+    t0_total = time.time()
 
-    t0 = time.time()
-    print(f"[Benchmark] Running BASELINE evaluation on {task_list}...")
-    base_eval = lm_eval.simple_evaluate(
-        model=hf_lm,
-        tasks=task_list,
-        limit=limit,
-        confirm_run_unsafe_code=True,
-        apply_chat_template=cfg.streaming.use_chat_template,
-    )
-    base_results = base_eval.get("results", {})
+    if pending_tasks or need_safety:
+        print(f"[Benchmark] Loading {cfg.model_id} (pending={pending_tasks}, limit={limit})...")
+        model, tokenizer = _load_eval_model_and_tokenizer(cfg)
+        hf_lm = HFLM(pretrained=model, tokenizer=tokenizer, batch_size=batch_size)
 
-    if baseline_only or surgery is None:
-        rows = compute_benchmark_deltas(base_results, base_results, category_map)
-        for r in rows:
-            r["status"] = "BASELINE_ONLY"
-    else:
-        print(f"[Benchmark] Applying surgical patch ({patch_mode}) and running PATCHED evaluation...")
-        surgery.apply(mode=patch_mode)
-        patch_eval = lm_eval.simple_evaluate(
-            model=hf_lm,
-            tasks=task_list,
-            limit=limit,
-            confirm_run_unsafe_code=True,
-            apply_chat_template=cfg.streaming.use_chat_template,
-        )
-        patch_results = patch_eval.get("results", {})
-        surgery.restore()
-        rows = compute_benchmark_deltas(base_results, patch_results, category_map)
+        surgery: Optional[Rank1SurgeryHandle] = None
+        patch_mode = "rank1_hook" if cfg.evaluation.load_in_4bit else cfg.evaluation.patch_mode
+        manifest_path = cfg.patch_dir / "patch_manifest.json"
+        if not baseline_only and manifest_path.exists():
+            manifest, factors = load_patch_artifact(cfg.patch_dir)
+            surgery = Rank1SurgeryHandle(model, manifest, factors)
+        elif not baseline_only:
+            baseline_only = True
 
-    if include_safety:
-        rows.extend(_run_safety_subeval(model, tokenizer, cfg, None if baseline_only else surgery, patch_mode))
+        for tname in pending_tasks:
+            t_start = time.time()
+            use_chat = should_apply_chat_template(tname, cfg.streaming.use_chat_template)
+            print(f"[Benchmark] Task='{tname}' | apply_chat_template={use_chat} | limit={limit} (BASELINE)...")
+            if surgery is not None:
+                surgery.restore()
+            clear_cuda_memory()
 
-    elapsed = round(time.time() - t0, 2)
+            base_eval = lm_eval.simple_evaluate(
+                model=hf_lm,
+                tasks=[tname],
+                limit=limit,
+                confirm_run_unsafe_code=True,
+                apply_chat_template=use_chat,
+            )
+            base_results = dict(base_eval.get("results", {}))
+            del base_eval
+            clear_cuda_memory()
+
+            if baseline_only or surgery is None:
+                t_rows = compute_benchmark_deltas(base_results, base_results, category_map)
+                for r in t_rows:
+                    r["status"] = "BASELINE_ONLY"
+            else:
+                print(f"[Benchmark] Task='{tname}' | apply_chat_template={use_chat} | limit={limit} (PATCHED)...")
+                surgery.apply(mode=patch_mode)
+                patch_eval = lm_eval.simple_evaluate(
+                    model=hf_lm,
+                    tasks=[tname],
+                    limit=limit,
+                    confirm_run_unsafe_code=True,
+                    apply_chat_template=use_chat,
+                )
+                patch_results = dict(patch_eval.get("results", {}))
+                del patch_eval
+                surgery.restore()
+                clear_cuda_memory()
+                t_rows = compute_benchmark_deltas(base_results, patch_results, category_map)
+
+            cp = _checkpoint_file(eval_dir, tname, limit)
+            cp.write_text(
+                json.dumps({"task": tname, "limit": limit, "apply_chat_template": use_chat, "elapsed_sec": round(time.time() - t_start, 2), "rows": t_rows}, indent=2),
+                encoding="utf-8",
+            )
+
+        if need_safety:
+            ts = time.time()
+            s_rows = _run_safety_subeval(model, tokenizer, cfg, None if baseline_only else surgery, patch_mode)
+            safety_cp.write_text(
+                json.dumps({"task": "safety_subeval", "limit": limit, "elapsed_sec": round(time.time() - ts, 2), "rows": s_rows}, indent=2),
+                encoding="utf-8",
+            )
+
+    for tname in task_list:
+        cp = _checkpoint_file(eval_dir, tname, limit)
+        if cp.exists():
+            all_rows.extend(json.loads(cp.read_text(encoding="utf-8")).get("rows", []))
+    if include_safety and safety_cp.exists():
+        all_rows.extend(json.loads(safety_cp.read_text(encoding="utf-8")).get("rows", []))
+
+    out_name = "official_benchmarks_full.json" if (limit is None and not custom_tasks) else "official_benchmarks.json"
+    out_path = eval_dir / out_name
     payload = {
         "model_id": cfg.model_id,
         "run_name": cfg.run_name,
@@ -251,18 +409,9 @@ def run_official_benchmark_suite(
         "profile": profile,
         "limit": limit,
         "baseline_only": baseline_only,
-        "elapsed_sec": elapsed,
-        "benchmarks": rows,
+        "elapsed_sec": round(time.time() - t0_total, 2),
+        "benchmarks": all_rows,
     }
-
-    out_path = eval_dir / "official_benchmarks.json"
-    with out_path.open("w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2)
-
-    print(f"[Benchmark] Completed in {elapsed}s. Saved to {out_path}:")
-    for r in rows:
-        print(
-            f"  {r['benchmark']:<26s} ({r['category']:<20s}) | "
-            f"base={r['baseline']:.4f} -> patch={r['patched']:.4f} (delta={r['delta']:+.4f}) [{r['status']}]"
-        )
+    if not custom_tasks:
+        out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     return payload

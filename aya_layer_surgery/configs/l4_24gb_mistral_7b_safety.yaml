@@ -1,0 +1,36 @@
+run_name: mistral_7b_v03_safety_tuned
+model_id: mistralai/Mistral-7B-Instruct-v0.3
+dtype: bfloat16
+device: auto
+task: safety
+prompts_path: prompts/tasks/safety.json
+output_dir: runs/mistral_7b_v03_safety_tuned
+
+streaming:
+  cache_mode: snapshot
+  evict_completed_shards: false
+  checkpoint_every_layer: true
+  window_start_frac: 0.25
+  window_end_frac: 0.85
+  use_chat_template: true
+
+optimization:
+  top_k_layers: 6
+  alpha_grid: [0.30, 0.50, 0.80, 1.00, 1.20]
+  projection_modes: [cov_whitened, activation_aligned, uniform]
+  whitening_ridge_lambda: 0.1
+  kl_penalty_lambda: 2.5
+  max_benign_kl: 0.12
+  enable_multilayer: true
+  max_multilayer_count: 2
+  multilayer_alpha_scale: 0.6
+  enable_full_output_rerank: true
+  full_output_top_m: 4
+
+evaluation:
+  load_in_4bit: false
+  patch_mode: rank1_hook
+  max_new_tokens: 512
+  temperature: 0.2
+  do_sample: true
+  seed: 42

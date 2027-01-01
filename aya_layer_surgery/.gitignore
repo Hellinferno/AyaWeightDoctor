@@ -10,6 +10,28 @@ __pycache__/
 *.pt
 *.pth
 
+# Hugging Face cache, lockfiles & credentials (never commit to runs/ or repo)
+.cache/
+.huggingface/
+huggingface/
+models--*/
+datasets--*/
+**/blobs/
+**/snapshots/
+**/refs/
+*.lock
+token
+**/partial_*.json
+
+# LaTeX build scratch (keep main.tex, main.bbl, *.sty, *.bst, report.pdf, arxiv_submission_*.tar.gz)
+*.aux
+*.log
+*.out
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
 # Secrets & OS artifacts
 .env
 .DS_Store
