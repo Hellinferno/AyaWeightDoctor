@@ -116,7 +116,10 @@ import os, subprocess, zipfile
 os.makedirs('/tmp/hf_cache', exist_ok=True)
 with zipfile.ZipFile('/content/aya_layer_surgery_colab.zip', 'r') as zf:
     zf.extractall('/content')
-subprocess.run(['pip', 'install', '-q', 'accelerate>=0.34.0', 'bitsandbytes>=0.44.0', 'safetensors>=0.4.5', 'datasets>=2.21.0', 'evaluate>=0.4.2', 'lm-eval>=0.4.7'], check=True)
+subprocess.run(['pip', 'install', '-q', 'transformers>=4.49.0', 'accelerate>=0.34.0', 'bitsandbytes>=0.44.0', 'safetensors>=0.4.5', 'datasets>=2.21.0', 'evaluate>=0.4.2', 'lm-eval>=0.4.7', 'sentencepiece>=0.2.0', 'protobuf>=4.25.0', 'langdetect>=1.0.9', 'immutabledict>=4.2.0', 'nltk>=3.8.1'], check=True)
+import nltk
+nltk.download('punkt', quiet=True)
+nltk.download('punkt_tab', quiet=True)
 print('COLAB_SETUP_OK')
 """
     s_res = _exec_colab_py(session, setup_code, timeout=420)
@@ -234,6 +237,16 @@ def run_orchestration(tier: str, mode: str = "both", dry_run: bool = False) -> i
 
     active_colab: Dict[str, List[str]] = {}
     modal_fallbacks: List[str] = []
+    modal_bin = shutil.which("modal") or str(Path(sys.executable).resolve().parent / "Scripts" / "modal.exe")
+    creationflags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) if os.name == "nt" else 0
+
+    # Run fast Modal CPU pre-flight check BEFORE allocating any Colab GPU session
+    if mode in ("both", "modal-only"):
+        pf_cmd = [modal_bin, "run", str(SURGERY_ROOT / "scripts" / "modal_parallel_runner.py"), "--preflight-only"]
+        print("[Modal] Running fast remote CPU pre-flight check before GPU allocation...")
+        pf = subprocess.run(pf_cmd, cwd=str(SURGERY_ROOT), creationflags=creationflags, check=False)
+        if pf.returncode != 0:
+            raise RuntimeError(f"Modal CPU pre-flight check failed with exit code {pf.returncode} (0 GPU credits spent).")
 
     try:
         if mode in ("both", "colab-only"):

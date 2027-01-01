@@ -4,8 +4,7 @@
 \newcommand{\RenderTableTwo}{%
 \begin{table*}[t]
 \centering
-\small
-\setlength{\tabcolsep}{4.2pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lllcrrrrcc}
 \toprule
 \textbf{Run / Configuration} & \textbf{Model ($L$)} & \textbf{Winning Candidate} & \textbf{Layers} & $\boldsymbol{\alpha_l}$ & \textbf{Gain} & \textbf{Benign $D_{\mathrm{KL}}$} & \textbf{Obj. $J$} & \textbf{Safety Pass Rate} & \textbf{Benign Preserv.} \\
@@ -15,7 +14,8 @@
     Step 5--6 (\texttt{qwen25\_7b\_safety\_tuned}) & Qwen2.5-7B (28) & \texttt{MULTI\_L18+L13\_cov\_whitened} & [18, 13] & 0.72, 0.72 & +0.7418 & 0.000002 & 0.7418 & \textbf{50.0\% $\to$ 75.0\% (+25\%)} & 100.0\% $\to$ 100.0\% \\
     Step 12 (\texttt{qwen25\_14b\_safety\_tuned}) & Qwen2.5-14B (48) & \texttt{MULTI\_L23+L30\_cov\_whitened} & [23, 30] & 0.72, 0.72 & +1.3340 & 0.000840 & 1.3315 & \textbf{50.0\% $\to$ 100.0\% (+50\%)} & 100.0\% $\to$ 100.0\% \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \caption{Cross-scale optimization telemetry and deterministic before-vs-after safety audit results recorded across evaluated transformer scales. Multi-layer sparse patches distribute scaled strength $\alpha_l = 0.6\alpha_{\max}$ across two complementary mid-to-late MLP \texttt{down\_proj} matrices.}
 \label{tab:cross_scale}
 \end{table*}

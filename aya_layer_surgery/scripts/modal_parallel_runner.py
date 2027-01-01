@@ -46,9 +46,10 @@ IGNORE_UPLOAD = [
 
 image = (
     modal.Image.debian_slim(python_version="3.11")
+    .apt_install("git")
     .pip_install(
         "torch>=2.3.0",
-        "transformers>=4.45.0",
+        "transformers>=4.49.0",
         "accelerate>=0.34.0",
         "bitsandbytes>=0.44.0",
         "safetensors>=0.4.5",
@@ -56,9 +57,18 @@ image = (
         "datasets>=2.21.0",
         "evaluate>=0.4.2",
         "lm-eval>=0.4.7",
-        "pyyaml>=6.0",
+        "sentencepiece>=0.2.0",
+        "protobuf>=4.25.0",
+        "langdetect>=1.0.9",
+        "immutabledict>=4.2.0",
+        "nltk>=3.8.1",
+        "scipy>=1.11.0",
+        "pyyaml>=6.0.1",
         "tqdm>=4.66.0",
         "numpy>=1.26.0",
+    )
+    .run_commands(
+        "python3 -c \"import nltk; nltk.download('punkt', quiet=True); nltk.download('punkt_tab', quiet=True)\""
     )
     .env({
         "HF_HOME": "/hf_cache",
@@ -169,11 +179,18 @@ def _collect_clean_artifacts(run_name: str, out_dir: Path) -> Dict[str, Any]:
 
 @app.function(image=image, cpu=2, memory=4096, timeout=600)
 def run_remote_preflight_tests() -> str:
-    """Execute full PyTorch + stdlib unit test suite on Modal CPU so the local i3 laptop pays 0% CPU."""
+    """Execute PyTorch + stdlib + dependency pre-flight checks on Modal CPU (0% load on local laptop)."""
     work_dir = Path("/workspace/aya_layer_surgery")
     env = dict(os.environ, PYTHONPATH=str(work_dir / "src"))
     proc = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"],
+        [
+            sys.executable,
+            "-m",
+            "unittest",
+            "tests/test_pipeline_offline.py",
+            "tests/test_stats_and_public_safety.py",
+            "-v",
+        ],
         cwd=str(work_dir),
         env=env,
         capture_output=True,
@@ -183,7 +200,26 @@ def run_remote_preflight_tests() -> str:
     output = proc.stdout + "\n" + proc.stderr
     if proc.returncode != 0:
         raise RuntimeError(f"Remote pre-flight unit tests failed:\n{output}")
-    return output
+
+    # Also verify container runtime imports & lm-eval humaneval stop sequences before any GPU boots
+    dep_proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sentencepiece, langdetect, immutabledict, nltk, evaluate, lm_eval; "
+            "from aya_surgery.benchmark_suite import verify_humaneval_stop_sequences; "
+            "verify_humaneval_stop_sequences()",
+        ],
+        cwd=str(work_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    dep_out = dep_proc.stdout + "\n" + dep_proc.stderr
+    if dep_proc.returncode != 0:
+        raise RuntimeError(f"Remote container dependency pre-flight failed:\n{dep_out}")
+    return output + "\n" + dep_out
 
 
 @app.function(

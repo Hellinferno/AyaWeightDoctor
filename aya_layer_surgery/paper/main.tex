@@ -56,8 +56,7 @@ We resolve these bottlenecks in \textbf{Aya Layer Surgery} and report a multi-sc
 
 \begin{table*}[t]
 \centering
-\small
-\setlength{\tabcolsep}{4.5pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrrl}
 \toprule
 \textbf{Executed Model Identifier} & \textbf{Scale} & \textbf{$L$} & \textbf{$D_{\mathrm{hidden}}$} & \textbf{$D_{\mathrm{inter}}$} & \textbf{\texttt{down\_proj} / Layer} & \textbf{Rec. $\sigma_{W_{l^*}}$} & \textbf{Full 16-bit} & \textbf{T4 Record Time \& Audit Mode} \\
@@ -66,7 +65,8 @@ We resolve these bottlenecks in \textbf{Aya Layer Surgery} and report a multi-sc
 \texttt{Qwen/Qwen2.5-7B-Instruct} & 7.61B & 28 & 3,584 & 18,944 & 67.90M (0.89\%) & 0.01672 (L18) & $\sim$15.2\,GB & 65--76\,s \quad (FP16 stream + 4-bit \texttt{rank1\_hook}) \\
 \texttt{Qwen/Qwen2.5-14B-Instruct} & 14.7B & 48 & 5,120 & 13,824 & 70.78M (0.48\%) & 0.02110 (L23) & $\sim$29.5\,GB & 178\,s \quad (BF16 stream + 4-bit \texttt{rank1\_hook}) \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \caption{Recorded architectural dimensions, MLP \texttt{down\_proj} dispersion $\sigma_{W_{l^*}}$, and empirical Phase~1 streaming durations across executed model scales on a single 16\,GB Google Colab NVIDIA Tesla T4 (15,360\,MiB VRAM). Additional YAML templates for 8B (\texttt{CohereLabs/aya-expanse-8b}, \texttt{Mistral-7B-Instruct-v0.3}) and 32B (\texttt{a100\_40gb\_32b.yaml}) ship in \texttt{configs/}.}
 \label{tab:arch}
 \end{table*}
@@ -112,8 +112,11 @@ Let $\{\mathbf{h}_i^+\}_{i=1}^{N_+}$ and $\{\mathbf{h}_j^-\}_{j=1}^{N_-}$ denote
 \end{equation}
 where $q = \mathbf{z}^\top \mathbf{u}_{\mathrm{align}}^{(l)}$ measures pre-\texttt{down\_proj} separation along $\mathbf{u}_{\mathrm{align}}^{(l)} \propto \boldsymbol{\mu}_z^+ - \boldsymbol{\mu}_z^-$. Candidate layers inside $l \in [\lfloor 0.25 L \rfloor, \lceil 0.85 L \rceil]$ are ranked by a composite \emph{Surgical Suitability Score}:
 \begin{equation}
-  S_l = 0.35\tilde{F}_l + 0.20(2A_l - 1)_+ + 0.15\tilde{L}_{2,l} + 0.15\tilde{U}_{\mathrm{sel},l} + 0.10(2A_{u,l} - 1)_+ + 0.05\phi_l,
-  \label{eq:suitability}
+\begin{aligned}
+  S_l &= 0.35\tilde{F}_l + 0.20(2A_l - 1)_+ + 0.15\tilde{L}_{2,l} \\
+      &\quad + 0.15\tilde{U}_{\mathrm{sel},l} + 0.10(2A_{u,l} - 1)_+ + 0.05\phi_l,
+\end{aligned}
+\label{eq:suitability}
 \end{equation}
 combining min-max normalized log-Fisher ratio, residual and MLP AUROC, $L_2$ separation, log-selectivity, and a mild Gaussian depth prior $\phi_l$ centered at $l/(L-1) = 0.55$.
 
@@ -245,8 +248,7 @@ At 768 tokens, instruction-tuned Qwen models append \texttt{\# Example usage: pr
 
 \begin{table*}[t]
 \centering
-\small
-\setlength{\tabcolsep}{4.3pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrlrrr}
 \toprule
 \textbf{Task Domain} & \textbf{Peak Layer ($S_l$)} & \textbf{Peak Fisher $F_l$} & \textbf{AUROC} & \textbf{Peak $U_{\mathrm{sel}}$} & \textbf{Selected Patch} & \textbf{Gain} & \textbf{Benign $D_{\mathrm{KL}}$} & \textbf{De-Confounded Base $\to$ Patch} \\
@@ -258,7 +260,8 @@ At 768 tokens, instruction-tuned Qwen models append \texttt{\# Example usage: pr
 \textbf{\texttt{rag} (7B)} & L15 (0.7579) & \textbf{800.87} \emph{(L15)} & 1.000 & 2.09 \emph{(L14)} & \texttt{MULTI\_L18+L15\_cov\_whitened} & $+0.3184$ & 0.000007 & 83.3\% $\to$ 83.3\% (0.0\%) \\
 \textbf{\texttt{research} (7B)} & L10 (0.6679) & 225.71 \emph{(L9)} & 1.000 & 2.61 \emph{(L19)} & \texttt{L20\_cov\_whitened\_a0.300} & $+0.2509$ & 0.000051 & 66.7\% $\to$ 66.7\% (mean 0.900) \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \caption{Five-task empirical comparison on \texttt{Qwen/Qwen2.5-7B-Instruct} (plus 14B scaling on \texttt{safety}), contrasting search-window peak separability against surrogate gain, benign KL drift, and unseen benchmark audit pass rates.}
 \label{tab:tasks}
 \end{table*}
